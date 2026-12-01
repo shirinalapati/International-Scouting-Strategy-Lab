@@ -15,20 +15,20 @@ Every MLB organization signs dozens of international amateurs each year, most of
 2. Where do historical acquisition costs and developmental outcomes suggest opportunities for further investigation?
 3. How could a baseball organization strategically allocate limited scouting resources under uncertainty?
 
-The contribution is a defensible public dataset of 10,817 international amateur signings (2015-16 to 2026) audited for completeness and selection bias, fair outcome comparisons over equal follow-up windows, and a transparent scouting-allocation planner that separates public evidence from explicit assumptions.
+The contribution is a defensible public dataset of 10,817 international amateur signings (2015-16 to 2026) audited for completeness and selection bias, outcome comparisons over fixed follow-up windows (reported both ways around the cancelled 2020 season), and a transparent scouting-allocation planner that separates public evidence from explicit assumptions.
 
 ## Key findings
 
 | Finding | Evidence | Confidence |
 |---|---|---|
 | Two countries supply most recorded signings | The Dominican Republic (49%) and Venezuela (35%) account for 84% of 10,817 recorded signings (2015-16 to 2026). Venezuela's share rose from 31% (2015-17) to 38% (2024-26). | Strongly supported |
-| Most pool money goes to a small group of opening-day deals | Publicly reported signings of $300K or more (10%-15% of each period's signings) account for at least 50%-71% of league-wide initial bonus pools in every period from 2018-19 to 2026. 82% of ranked prospects and 92% of other $300K+ signings were completed on the period's opening day, versus 36% of signings without a reported bonus. | Strongly supported (lower bound) |
-| Most signees never reach the upper minors | Of 3,941 players signed from 2015-16 to 2018-19, 18.2% reached Double-A and 5.0% reached MLB within seven playable seasons. | Strongly supported |
-| Higher reported bonuses go with much higher development rates | Double-A within five seasons rises from 15% for $300K-$499K bonuses (n=174) to 49% for $2M+ (n=43), versus 9.4% for signings without a reported bonus (n=3,403; 2018-19 to 2021-22 periods). | Strongly supported (association) |
-| Most MLB playing time came from players without a reported bonus | Reported-bonus signings: 4% of signings, 23% of MLB playing time; no reported bonus: 95% of signings, 71% of playing time (2015-16 to 2018-19 classes). | Strongly supported; "no reported bonus" is not the same as a low bonus |
-| Recent classes are developing more slowly | Double-A within five seasons: 15% (2015-16) vs. 9.9% (2021-22) | Suggestive (causes cannot be separated) |
-| Public information does not forecast individuals | AUC 0.61, Brier skill 2.9% over a base rate; a real-time model predicted 9.9% reaching High-A within three seasons vs. 5.6% observed | Strongly supported (no predictive model shipped) |
-| Planner (hypothetical default scenario) | Optimized plan gives 120 of 300 scout-days to Venezuela; equal split reaches 71% of modeled value; stable under 2,000 perturbed scenarios | Hypothetical scenario result |
+| Most pool money goes to a small group of opening-day deals | From 2018-19 to 2026, publicly reported signings of $300K or more (10%-15% of each period's signings) account for at least 50%-71% of league-wide initial bonus pools in every period. Over the same periods, 86% of ranked prospects and 92% of other $300K+ signings were completed on opening day, versus 41% of signings without a reported bonus. | Strongly supported (lower bound) |
+| Most signees never reach the upper minors | Of 3,941 players signed from 2015-16 to 2018-19, 18.2% reached Double-A and 5.0% reached MLB within seven playable seasons. Counting the cancelled 2020 season as one of the seven gives 17.3% and 4.2%. | Strongly supported (a range, because of 2020) |
+| Higher reported bonuses go with much higher development rates | Double-A within five seasons rises from 15% for $300K-$499K bonuses (n=174) to 49% for $2M+ (n=43), versus 9.4% for signings without a reported bonus (n=3,403; 2018-19 to 2021-22 classes). Counting 2020 as a season, the same groups are 10%, 42% and 7.3%. | Strongly supported (association) |
+| Public prominence marks a high-yield minority, not most future major leaguers | Ranked prospects (3.2% of 2015-16 to 2018-19 signings) produced 30% of those classes' MLB playing time within seven seasons (95% interval 19%-41%). | Suggestive |
+| Whether recent classes develop more slowly depends on how 2020 is counted | Skipping the cancelled 2020 season, Double-A within five seasons fell from 15%-16% (2015-16 and 2016-17 classes) to 9.9%-10.0% (2020-21 and 2021-22). Counting 2020 as one of the five, the earlier classes reached 7.3%-10.3%, close to the recent classes. Players in the earlier classes were about a year older at the end of the skipped-season window (median age 23.1 vs. 21.7). | Inconclusive |
+| Public information does not forecast individuals | Real-time test: AUC 0.67, Brier skill -1.0% vs. a base rate; out-of-time skill at most 2.9% | Strongly supported (no predictive model shipped) |
+| Planner (hypothetical default scenario) | With 300 budget units (251 scout-days after market costs), the optimized plan gives 120 scout-days to Venezuela; equal split reaches 71% of modeled value; the plan changes substantially if the assumed total pool size changes | Hypothetical scenario result |
 
 What the public data does **not** support: claims that any market is undervalued, that a club's scouting was effective, or that a country holds untapped talent.
 
@@ -61,7 +61,7 @@ Baseball-Reference WAR was not used (Sports Reference's terms prohibit building 
 - **Population.** First free-agent contracts with an MLB organization for undrafted international amateurs aged 15.5-22 (players born in draft jurisdictions included only if signed before 17.5); Mexican League clubs' own signings and established professionals excluded. 13,499 signings since July 2010 meet the scope rules.
 - **Coverage audit first.** Transaction-log capture of internationally born debutants is 98-99% from the 2016 debut class on but erratic and skewed toward eventual major leaguers before, so analysis starts with the 2015-16 signing period ([data quality report](reports/data_quality_report.md)).
 - **Identity resolution.** Signings and rankings carry MLB player ids (exact linkage); tracker bonuses are matched by rank and name, unique names, or name + club + period, with reviewed name variants documented. Missing bonuses are never zero.
-- **Fair outcomes.** Milestones counted in playable seasons after signing (2020 skipped); only players with a completed window enter a denominator; levels mapped across the 2021 restructuring; Wilson intervals; partial pooling for small groups; cumulative incidence with a competing exit.
+- **Fair outcomes.** Milestones counted in seasons after signing, with the cancelled 2020 season either skipped or counted (both reported; results that depend on the choice are shown as ranges or marked inconclusive); only players with a completed window enter a denominator; levels mapped across the 2021 restructuring; Wilson intervals; groups under 30 suppressed; MLB playing time measured within a fixed seven-season window.
 - **Modeling.** Regularized logistic models with signing-time features only, validated chronologically (including a strict real-time design); not admitted to the app ([validation report](reports/validation_report.md)).
 
 ## Data limitations

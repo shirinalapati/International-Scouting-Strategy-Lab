@@ -48,7 +48,13 @@ conc = {r["market"]: r for r in N["market_concentration"]}
 tg = {r["group"]: r for r in N["timing_by_group"]}
 tiers = {(r["outcome"], r["bonus_group"]): r for r in N["tiers"]}
 eff = {(r["outcome"], r["bonus_group"]): r for r in N["efficiency"]}
-pt = {r["pt_group"]: r for r in N["playing_time_split"]}
+PT = N["playing_time"]
+rk15, rp18 = PT["ranked_2015_18"], PT["reported_2018"]
+rk15c = PT["ranked_2015_18_cal"]
+f7c = {r["milestone"]: r for r in N["funnels_calendar"]["7"]}
+f5c = {r["milestone"]: r for r in N["funnels_calendar"]["5"]}
+f3c = {r["milestone"]: r for r in N["funnels_calendar"]["3"]}
+tiers_c = {(r["outcome"], r["bonus_group"]): r for r in N["tiers_calendar"]}
 models = {(r["validation"], r["model"]): r for r in N["models"]}
 pdf = N["planner_default"]
 strat = {s["strategy"]: s for s in pdf["strategies"]}
@@ -86,10 +92,10 @@ def research_report() -> str:
     mc = pdf["monte_carlo"]
     sens = pdf["sensitivity"][:3]
     opt = strat["Optimized Scenario"]["days"]
-    rep_pt = pt["Bonus reported"]
-    early_pt = pt["No reported bonus: signed in first 30 days, not Cuban-born"]
-    later_pt = pt["No reported bonus: signed later or Cuban-born"]
-    rank_nr = pt["Ranked, bonus not reported"]
+    coh5c = {r["period_label"]: r for r in N["by_cohort_calendar"]["aa_5"]}
+    coh7c = {r["period_label"]: r for r in N["by_cohort_calendar"]["mlb_7"]}
+    scale = {r["pool_scale"]: r for r in pdf["pool_scale"]}
+    large = [r for r in N["market_concentration"] if r["signings"] >= 200]
     org_distinct = [r for r in N["org_variation"]["aa_5"] if r["interval_excludes_overall"]]
     assoc = {r["term"]: r for r in N["association_aa5"]}
 
@@ -113,13 +119,14 @@ This project asks whether public international signing records and later develop
 What the public record supports:
 
 - **Where clubs sign players.** The Dominican Republic ({pct(dr['share'])}) and Venezuela ({pct(ven['share'])}) account for {pct(dr['share'] + ven['share'])} of recorded signings; Venezuela's share rose from {pct(ven['share_2015_17'])} (2015-17) to {pct(ven['share_2024_26'])} (2024-26).
-- **How concentrated spending is.** Publicly reported signings of about $300,000 or more, roughly a tenth of each class, account for at least {pct(pool_lo)}-{pct(pool_hi)} of league-wide initial bonus pools in every period from 2018-19 to 2026, and {pct(tg['Reported $300K+ (unranked)']['opening_day_share'])} of those deals (and {pct(tg['Ranked Top 30/50']['opening_day_share'])} of ranked prospects') were completed on opening day, versus {pct(tg['Bonus not reported']['opening_day_share'])} of other signings.
-- **Base rates.** Of {num(f7['aa']['n'])} players signed 2015-16 to 2018-19, {pct(f7['aa']['rate'], 1)} reached Double-A and {pct(f7['mlb']['rate'], 1)} reached MLB within seven playable seasons.
-- **Price and development move together, steeply.** Double-A within five seasons rises from {pct(aa5['$300K-$499K']['rate'])} for reported $300K-$499K bonuses to {pct(aa5['$2M+']['rate'])} for $2M+ versus {pct(aa5['Not reported']['rate'], 1)} for signings with no reported bonus (2018-19 to 2021-22 classes).
-- **But most big-league playing time came from the unreported majority.** Players without a reported bonus were {pct(early_pt['share_signings'] + later_pt['share_signings'])} of the 2015-16 to 2018-19 classes and produced {pct(early_pt['share_playing_time'] + later_pt['share_playing_time'])} of the classes' MLB playing time; reported-bonus players were {pct(rep_pt['share_signings'])} of signings and produced {pct(rep_pt['share_playing_time'])}.
-- **Public information does not forecast individuals well.** Signing-time models ranked players better than chance (AUC about {aa['auc']:.2f}) but improved on a base rate by only {pct(aa['brier_skill'], 1)}, and development rates shifted downward for recent classes. No predictive player model is used in the application.
+- **How concentrated spending is.** Publicly reported signings of about $300,000 or more, roughly a tenth of each class, account for at least {pct(pool_lo)}-{pct(pool_hi)} of league-wide initial bonus pools in every period from 2018-19 to 2026. Over those periods, {pct(tg['Reported $300K+ (unranked)']['opening_day_share'])} of those deals (and {pct(tg['Ranked Top 30/50']['opening_day_share'])} of ranked prospects') were completed on opening day, versus {pct(tg['Bonus not reported']['opening_day_share'])} of other signings.
+- **Base rates, as a range.** Of {num(f7['aa']['n'])} players signed 2015-16 to 2018-19, {pct(f7c['aa']['rate'], 1)}-{pct(f7['aa']['rate'], 1)} reached Double-A and {pct(f7c['mlb']['rate'], 1)}-{pct(f7['mlb']['rate'], 1)} reached MLB within seven seasons; the range reflects whether the cancelled 2020 season counts as one of the seven.
+- **Price and development move together, steeply.** Double-A within five seasons rises from {pct(aa5['$300K-$499K']['rate'])} for reported $300K-$499K bonuses to {pct(aa5['$2M+']['rate'])} for $2M+ versus {pct(aa5['Not reported']['rate'], 1)} for signings with no reported bonus (2018-19 to 2021-22 classes); the gradient holds under either 2020 convention.
+- **Prominence marks a high-yield minority, not most future major leaguers.** Ranked prospects ({pct(rk15['flagged_share_signings'], 1)} of the 2015-16 to 2018-19 classes) produced {pct(rk15['flagged_share_playing_time'])} of those classes' MLB playing time within seven seasons (95% interval {pct(rk15['flagged_share_ci_low'])}-{pct(rk15['flagged_share_ci_high'])}); the other {pct(1 - rk15['flagged_share_signings'])} of signings produced the rest.
+- **Public information does not forecast individuals.** In a strict real-time test, signing-time models ranked players better than chance (AUC {rt['auc']:.2f}) but did not beat a simple base rate (Brier skill {pct(rt['brier_skill'], 1)}); out-of-time skill for longer windows was at most {pct(max(aa['brier_skill'], ml['brier_skill']), 1)}. No predictive player model is used in the application.
+- **Trends across 2020 are not established.** Whether recent classes are developing more slowly depends on how the cancelled 2020 season is counted.
 
-What it does not support: claims that any market is undervalued, that a club's scouting was effective or ineffective, or that a particular country holds untapped talent. Public data contains no scouting hours, evaluated-but-unsigned players, internal grades or complete bonus records. The project therefore pairs the descriptive evidence with a transparent scouting-allocation planner whose every input is an explicit, user-defined assumption.
+What it does not support: claims that any market is undervalued, that a club's scouting was effective or ineffective, or that a particular country holds untapped talent. Public data contains no scouting hours, evaluated-but-unsigned players, internal grades or complete bonus records. The project therefore pairs the descriptive evidence with a transparent scouting-allocation planner whose inputs are explicit assumptions the user controls (default pool sizes and uncertainty levels are derived from public signing records; everything else is hypothetical).
 
 ## 2. Research motivation
 
@@ -174,7 +181,8 @@ Results: ranked-list tracker entries {', '.join(f'{k} {v}' for k, v in N['tracke
 ## 7. Outcome definitions
 
 - **Levels.** One ladder across the 2021 restructuring: Rookie/DSL; Rookie Advanced or short-season A (before 2021); Single-A; High-A; Double-A; Triple-A; MLB. Only MLB-affiliated teams count. Single-A attainment is not comparable across eras (short-season leagues disappeared in 2021), so High-A and above are the primary milestones.
-- **Follow-up.** Playable seasons after signing: July signings start the next season, January signings the same season, and the cancelled 2020 minor league season is skipped. A rate "within H seasons" includes only players whose H-th season has been completed: {num(N['eligible']['3'])} players for three seasons, {num(N['eligible']['5'])} for five and {num(N['eligible']['7'])} for seven.
+- **Follow-up.** Seasons after signing: July signings start the next season, January signings the same season. A rate "within H seasons" includes only players whose H-th season has been completed: {num(N['eligible']['3'])} players for three seasons, {num(N['eligible']['5'])} for five and {num(N['eligible']['7'])} for seven.
+- **The cancelled 2020 season.** Two conventions are reported for the same players. *Skipped* (primary): every player gets the same number of seasons with games, but players whose window spans 2020 are about a year older at its end. *Counted*: ages align, but those players have one fewer season with games. Neither is neutral; any result that changes between them is reported as a range or as inconclusive. The 2019-20 class is also unusual: {pct(next(r for r in N['disclosure_by_period'] if r['period_label'] == '2019-20')['appeared'] / next(r for r in N['disclosure_by_period'] if r['period_label'] == '2019-20')['signings'])} of its signings ever appeared in an affiliated game (the share that never played is several times that of other classes), because no minor league games were played in its first season.
 - **Pathway status.** Reached MLB; active (an affiliated game in 2025 or 2026); left affiliated ball (no affiliated game since 2024 or earlier); never appeared. Recent signings are "follow-up incomplete", never failures. Excluding players who never appeared changes the five-season Double-A rate from {pct(N['sensitivity_never_appeared']['aa_5']['all_rate'], 1)} to {pct(N['sensitivity_never_appeared']['aa_5']['appeared_rate'], 1)}.
 
 ## 8. Historical market findings
@@ -183,7 +191,11 @@ Results: ranked-list tracker entries {', '.join(f'{k} {v}' for k, v in N['tracke
 
 **Composition.** {F['market-composition']['observed']}
 
-**Organization participation.** All 30 clubs sign players in the Dominican Republic and Venezuela, where concentration is close to what random assignment would produce (concentration index {dr['org_hhi']:.0f} and {ven['org_hhi']:.0f} versus benchmarks near {dr['hhi_random_benchmark']:.0f}). Mexico is the clearest exception: the three most active clubs account for {pct(mex['top3_org_share'])} of recorded Mexican signings (index {mex['org_hhi']:.0f} versus {mex['hhi_random_benchmark']:.0f}). This describes recorded acquisition activity, not scouting competition, and Mexican players bought from Mexican League clubs are not in the signing log.
+**Organization participation.** Each market is compared with what would happen if its signings were spread at random across 30 clubs (small markets look concentrated by chance alone):
+
+{table(["Birth country (200+ signings)", "Signings", "Clubs signing", "Top-three club share", "Expected at random"], [[r['market'], num(r['signings']), r['organizations'], pct(r['top3_org_share']), pct(r['top3_random_benchmark'])] for r in large])}
+
+{F['market-concentration']['observed']} This describes recorded acquisition activity, not scouting competition, and Mexican players bought from Mexican League clubs are not in the signing log.
 
 **Spending and timing.** {F['pool-concentration']['observed']}
 
@@ -199,17 +211,21 @@ Transaction dates show when deals were recorded, not when players were first eva
 
 ![Funnel](figures/fig05_funnel.png)
 
-{table(["Milestone", "Within 3 seasons", "Within 5 seasons", "Within 7 seasons"], [[f7[m]['label'], pct(f3[m]['rate'], 1), pct(f5[m]['rate'], 1), pct(f7[m]['rate'], 1)] for m in ['full_season', 'high_a', 'aa', 'aaa', 'mlb']])}
+Share reaching each level or higher (first value: 2020 skipped; second: 2020 counted as a season):
+
+{table(["Level", "Within 3 seasons", "Within 5 seasons", "Within 7 seasons"], [[f7[m]['label'], f"{pct(f3[m]['rate'], 1)} / {pct(f3c[m]['rate'], 1)}", f"{pct(f5[m]['rate'], 1)} / {pct(f5c[m]['rate'], 1)}", f"{pct(f7[m]['rate'], 1)} / {pct(f7c[m]['rate'], 1)}"] for m in ['full_season', 'high_a', 'aa', 'aaa', 'mlb']])}
+
+Different windows include different signing classes (seven seasons: 2015-16 to 2018-19 only), so rates are not comparable across columns.
 
 Denominators: {num(f3['aa']['n'])} (3 seasons), {num(f5['aa']['n'])} (5) and {num(f7['aa']['n'])} (7).
 
-**Signing classes.** {F['cohort-decline']['observed']} MLB within seven seasons fell from {pct(coh7['2015-16']['rate'], 1)} (2015-16) to {pct(coh7['2018-19']['rate'], 1)} (2018-19).
+**Signing classes.** {F['cohort-comparison']['observed']} For MLB within seven seasons, the 2015-16 class reached {pct(coh7['2015-16']['rate'], 1)} (2020 skipped) or {pct(coh7c['2015-16']['rate'], 1)} (counted), and the 2018-19 class {pct(coh7['2018-19']['rate'], 1)} or {pct(coh7c['2018-19']['rate'], 1)}. Conclusion: no trend across the 2020 gap is established.
 
 ![Cohorts](figures/fig07_cohorts.png)
 
-**Age and position.** Within five seasons, players signed at 19-22 reached Double-A at {pct(get(N['by_age_aa5'], age_group='19-22')['rate'], 1)} versus {pct(get(N['by_age_aa5'], age_group='16')['rate'], 1)} at 16; position players at {pct(get(N['by_position_aa5'], position_group='Position player')['rate'], 1)} versus pitchers at {pct(get(N['by_position_aa5'], position_group='Pitcher')['rate'], 1)}. In a multivariable model (associations only), odds ratios versus 16-year-olds were {orr('[T.19-22]')} for 19-22, {orr('[T.Pitcher]')} for pitchers and {orr('[T.Ranked')} for ranked prospects.
+**Age and position.** Within five seasons, players signed at 19-22 reached Double-A at {pct(get(N['by_age_aa5'], age_group='19-22')['rate'], 1)} versus {pct(get(N['by_age_aa5'], age_group='16')['rate'], 1)} at 16; position players at {pct(get(N['by_position_aa5'], position_group='Position player')['rate'], 1)} versus pitchers at {pct(get(N['by_position_aa5'], position_group='Pitcher')['rate'], 1)}. In a multivariable model (associations only; reference groups: age 16, position players, Dominican Republic, no reported bonus), odds ratios were {orr('[T.19-22]')} for signing at 19-22, {orr('[T.Pitcher]')} for pitchers, {orr('[T.Ranked')} for ranked prospects and {orr('[T.Reported')} for unranked signings with a reported $300K+ bonus (reported only from 2018-19, so that estimate rests on those classes).
 
-**Markets.** {F['market-outcomes']['observed']} Adjusted for age, position, prominence and class, the Cuban odds ratio is still {orr('[T.Cuba]')}; this reflects selection (older, more experienced and more scrutinized signees), not inherent talent.
+**Markets.** {F['market-outcomes']['observed']} Adjusted for age, position, prominence and class, the Cuban odds ratio is still {orr('[T.Cuba]')}. That is consistent with selection of older, more experienced and more scrutinized signees, but public data cannot separate selection from talent.
 
 ![Market outcomes](figures/fig08_market_outcomes.png)
 
@@ -225,9 +241,9 @@ Denominators: {num(f3['aa']['n'])} (3 seasons), {num(f5['aa']['n'])} (5) and {nu
 
 The gradient is steep and survives expressing bonuses relative to each period's average pool (Double-A rates {', '.join(f"{r['tier_adj']} {pct(r['rate'])}" for r in N['tiers_pool_adjusted_aa5'] if r['tier_adj'] not in ('Not reported', 'Below $300K (reported)'))}). It is an association: price reflects consensus evaluation and also buys opportunity.
 
-**Bonus efficiency (bonus dollars only, not ROI).** Per $1M of reported bonus, $300K-$499K signings produced {eff[('aa_5', '$300K-$499K')]['milestones_per_million']:.2f} Double-A players (95% CI {eff[('aa_5', '$300K-$499K')]['per_million_ci_low']:.2f}-{eff[('aa_5', '$300K-$499K')]['per_million_ci_high']:.2f}) versus {eff[('aa_5', '$2M+')]['milestones_per_million']:.2f} for $2M+ ({eff[('aa_5', '$2M+')]['per_million_ci_low']:.2f}-{eff[('aa_5', '$2M+')]['per_million_ci_high']:.2f}): reported bonus dollars per Double-A player were {money(eff[('aa_5', '$300K-$499K')]['bonus_per_milestone'])} versus {money(eff[('aa_5', '$2M+')]['bonus_per_milestone'])}. These figures ignore scouting, development, salary and opportunity costs and the value of trades, and they compare only players with reported bonuses.
+**Reported bonus dollars per milestone (descriptive only).** This ratio is simply each tier's attainment rate divided by its price, it covers only players with reported bonuses, and it does not show that cheaper signings are more efficient (it ignores everyone below the reporting threshold and every non-bonus cost). Per $1M of reported bonus, $300K-$499K signings produced {eff[('aa_5', '$300K-$499K')]['milestones_per_million']:.2f} Double-A players (95% CI {eff[('aa_5', '$300K-$499K')]['per_million_ci_low']:.2f}-{eff[('aa_5', '$300K-$499K')]['per_million_ci_high']:.2f}) versus {eff[('aa_5', '$2M+')]['milestones_per_million']:.2f} for $2M+ ({eff[('aa_5', '$2M+')]['per_million_ci_low']:.2f}-{eff[('aa_5', '$2M+')]['per_million_ci_high']:.2f}): reported bonus dollars per Double-A player were {money(eff[('aa_5', '$300K-$499K')]['bonus_per_milestone'])} versus {money(eff[('aa_5', '$2M+')]['bonus_per_milestone'])}. These figures ignore scouting, development, salary and opportunity costs and the value of trades, and they compare only players with reported bonuses.
 
-**Where MLB playing time came from.** {F['playing-time-source']['observed']} Ranked prospects without a reported figure (n={rank_nr['signings']}) produced {pct(rank_nr['share_playing_time'])}. The top {N['mlb_concentration']['top10pct_players']} MLB players (10%) produced {pct(N['mlb_concentration']['top10pct_share'])} of the cohorts' MLB playing time; removing the five largest contributors from the no-reported-bonus group still leaves it with {pct(N['mlb_concentration']['not_reported_share_without_top5'])}. "No reported bonus" is not the same as a small bonus: some Cuban and later-period signings received large unreported bonuses.
+**Where MLB playing time came from.** Playing time is measured inside each player's seven-season window, and definitions are held constant: ranking status is defined the same way every year, while "reported bonus" is consistent only in the 2018-19 class. {F['playing-time-source']['observed']} Counting 2020 as a season, the ranked share is {pct(rk15c['flagged_share_playing_time'])}. Ranked prospects reached MLB far more often per player ({rk15['flagged_mlb_players']} of {rk15['flagged_signings']}) than other signings ({rk15['mlb_players'] - rk15['flagged_mlb_players']} of {num(rk15['signings'] - rk15['flagged_signings'])}), so this is a statement about where public information stops, not about which players are undervalued. Within the 2018-19 class the interval is wide ({rp18['mlb_players']} players with MLB time), and removing that class's five largest reported-bonus contributors drops the reported share to {pct(rp18['flagged_share_without_its_top5'])}.
 
 **Examples.** {ex['Vladimir Guerrero Jr.']['name']} ({money(ex['Vladimir Guerrero Jr.']['bonus_usd'])}, 2015) became an MLB regular; {ex['Elly De La Cruz']['name']} signed for {money(ex['Elly De La Cruz']['bonus_usd'])} in 2018 according to MLB.com and debuted in 2023; {ex['Bayron Lora']['name']} ({money(ex['Bayron Lora']['bonus_usd'])}, 2019) has not appeared in an affiliated game since 2021; {ex['Leo De Vries']['name']} ({money(ex['Leo De Vries']['bonus_usd'])}, 2024) reached Double-A in 2025 and remains unresolved.
 
@@ -237,7 +253,7 @@ Regularized logistic models used only signing-time information (age, position, b
 
 {table(["Validation", "Model", "Test players", "AUC", "Brier skill vs. base rate"], [[v, m, num(models[(v, m)]['n']), f"{models[(v, m)]['auc']:.3f}", pct(models[(v, m)]['brier_skill'], 1)] for v in ['high_a_3_realtime', 'aa_5_out_of_time', 'mlb_7_out_of_time'] for m in ['base', 'prominence', 'signing_time', 'signing_time_plus_market']])}
 
-- **Real-time design (High-A within three seasons).** For each test class, training used only players whose outcome window had closed before that class's signing period opened. The model ranked players reasonably (AUC {rt['auc']:.2f}) but predicted {pct(rt['mean_pred'], 1)} would reach High-A when {pct(rt['observed_rate'], 1)} did; the base rate itself shifted, so even the base-rate model's Brier skill is {pct(rt_base['brier_skill'], 1)}.
+- **Real-time design (High-A within three seasons).** For each test class, training used only players whose outcome window had closed before that class's signing period opened. This is the primary test. The model ranked players reasonably (AUC {rt['auc']:.2f}) but its Brier skill was {pct(rt['brier_skill'], 1)}: it predicted {pct(rt['mean_pred'], 1)} would reach High-A when {pct(rt['observed_rate'], 1)} did. The base rate itself shifted between the training and test classes, partly because training windows span the cancelled 2020 season. The meaning of "bonus reported" also changes in 2018-19, when $300K+ lists begin.
 - **Out-of-time designs (Double-A within five, MLB within seven).** Forward-chained by class; long-horizon labels would not have been available in real time, so these test stability across classes. Brier skill was {pct(aa['brier_skill'], 1)} and {pct(ml['brier_skill'], 1)}; prominence alone (ranking and bonus) achieved {pct(aa_p['brier_skill'], 1)} for Double-A.
 - **Market increment.** Adding market changed the pooled Double-A Brier score by {delta[0]:+.4f} (bootstrap 95% CI {delta[1]:+.4f} to {delta[2]:+.4f}), within noise.
 
@@ -253,7 +269,7 @@ U_m(x) = v_m · N_m · (1 − f_m) · (1 − exp(−r·x / N_m)),  v_m = 1 + β�
 
 maximize Σ U_m(x_m) subject to Σ c_m·x_m ≤ B and L_m ≤ x_m ≤ H_m, with x_m integer scout-days.
 
-β expresses how much the decision-maker values learning about less-understood markets; c is the relative cost of a scout-day. Utility is in "information value" units (value-weighted newly seen prospects), never WAR, dollars or probabilities. The optimized plan is the exact integer optimum by dynamic programming over 0.05-day budget units, verified against exhaustive enumeration; four rule-based strategies (equal; established-market emphasis ∝ N·f; exploration emphasis ∝ N·(1−f)·(0.5+u); balanced) are scored with the same objective. Defaults are hypothetical and documented: pool sizes proportional to each market's share of recorded signings (2020-21 to 2026) scaled to 1,000 prospects; uncertainty from the thinness of the public record; coverage, costs, r = {pdf['r']} and β = {pdf['beta']} purely hypothetical.
+β expresses how much the decision-maker values learning about less-understood markets; c is the relative cost of a scout-day. Utility is in "information value" units (value-weighted unseen prospects that get evaluated), never WAR, dollars or probabilities; the objective does not model talent yield, price, signability or timing. The optimized plan is the exact integer optimum by dynamic programming over 0.05-day budget units, verified against exhaustive enumeration; four rule-based strategies (equal; established-market emphasis ∝ N·f; exploration emphasis ∝ N·(1−f)·(0.5+u); balanced) are scored with the same objective. Defaults: pool sizes proportional to each market's share of recorded signings (2020-21 to 2026) scaled to a total of 1,000 prospects, and uncertainty from the thinness of the public record; both derive from public signing records, which show where clubs sign players rather than where talent is. Coverage, costs, the 1,000 total, r = {pdf['r']} and β = {pdf['beta']} are purely hypothetical.
 
 ## 13. Scenario analysis and sensitivity results
 
@@ -261,14 +277,20 @@ Under the default scenario ({pdf['budget']} budget units), the optimized plan al
 
 ![Planner](figures/fig10_planner.png)
 
-Across {num(mc['draws'])} perturbed scenarios (pool sizes varied by uncertainty level, coverage shifted a level 30% of the time, costs ±10%, evaluation rate ±20%), the median reallocation was {pct(mc['median_reallocation_share'])} of the budget ("{mc['robustness_label'].lower()}"). The most influential single assumptions were: {'; '.join(f"{s['market']} {s['change']} ({s['days_moved']} scout-days move)" for s in sens)}. The decision is therefore most sensitive to what an organization believes about its existing coverage in its largest markets, precisely the quantity public data cannot measure.
+**The overall pool size matters most.** The default total of 1,000 evaluation-worthy prospects per period is an assumption. Scaling every pool changes the plan:
+
+{table(["All pools scaled by", "Total prospects", "Optimized scout-days (" + ", ".join(names) + ")", "Equal split, share of optimized value", "Balanced rule"], [[f"×{r['pool_scale']:g}", num(r['pool_total']), ", ".join(str(d) for d in r['optimized_days']), pct(r['equal_relative_value']), pct(r['balanced_relative_value'])] for r in pdf['pool_scale']])}
+
+With small pools relative to scouting capacity, small markets saturate after a few days and effort concentrates where large pools remain unseen; with large pools, extra days keep finding new players everywhere and effort shifts toward less-covered markets (at ×4 the Dominican Republic receives {scale[4.0]['optimized_days'][names.index('Dominican Republic')]} scout-days).
+
+Across {num(mc['draws'])} perturbed scenarios (overall pool size varied by a common factor, each pool by its uncertainty level, coverage shifted a level 30% of the time, costs ±10%, evaluation rate ±20%), the median reallocation was {pct(mc['median_reallocation_share'])} of the budget ("{mc['robustness_label'].lower()}"). The most influential single assumptions were: {'; '.join(f"{s['market']}: {s['change']} ({s['days_moved']} scout-days move)" for s in sens)}. The decision is therefore most sensitive to beliefs about pool size and existing coverage, which are exactly the quantities public data cannot measure.
 
 ## 14. Practical scouting implications
 
-1. **Use public base rates as a floor, not a forecast.** About one in five signees reaches Double-A within seven seasons; recent classes are tracking lower.
-2. **Treat public price as a strong but partial signal.** The top of the market is well identified publicly (and decided by opening day); the large unreported tier is where most eventual MLB playing time originated and where private scouting has the most room to add value.
-3. **Do not read country rates as talent maps.** Market differences mostly reflect who gets signed.
-4. **Make allocation assumptions explicit.** The planner shows that the answer hinges on coverage and pool-size beliefs; measuring those internally is worth more than refining public-data models.
+1. **Use public base rates as ranges, not forecasts.** About one in six to one in five signees reaches Double-A within seven seasons, depending on how 2020 is counted; whether recent classes are developing more slowly is not established.
+2. **Treat public price as a strong but partial signal.** The top of the market is well identified publicly and completed by opening day, but most eventual MLB playing time came from players with no public ranking or price. Public information alone cannot single out most future major leaguers; whether private scouting could is a question for internal data, not something this project shows.
+3. **Do not read country rates as talent maps.** Market differences describe who gets signed.
+4. **Make allocation assumptions explicit.** The planner shows that the answer hinges on pool-size and coverage beliefs; measuring those internally is worth more than refining public-data models.
 
 ## 15. Limitations
 
@@ -406,15 +428,11 @@ def readme() -> str:
     dr, ven = conc["Dominican Republic"], conc["Venezuela"]
     ps = N["pool_share"]
     aa5 = {g: tiers[("aa_5", g)] for g in TIER_ORDER}
-    rep_pt = pt["Bonus reported"]
-    early_pt = pt["No reported bonus: signed in first 30 days, not Cuban-born"]
-    later_pt = pt["No reported bonus: signed later or Cuban-born"]
     aa = models[("aa_5_out_of_time", "signing_time")]
     rt = models[("high_a_3_realtime", "signing_time")]
     mc = pdf["monte_carlo"]
     opt = strat["Optimized Scenario"]["days"]
     top_i = max(range(len(opt)), key=lambda i: opt[i])
-    coh5 = {r["period_label"]: r for r in N["by_cohort"]["aa_5"]}
     return f"""# International Scouting Strategy Lab
 
 **Understanding international talent markets, player development, and scouting resource allocation.**
@@ -432,7 +450,7 @@ Every MLB organization signs dozens of international amateurs each year, most of
 2. Where do historical acquisition costs and developmental outcomes suggest opportunities for further investigation?
 3. How could a baseball organization strategically allocate limited scouting resources under uncertainty?
 
-The contribution is a defensible public dataset of {num(N['analysis_signings'])} international amateur signings (2015-16 to 2026) audited for completeness and selection bias, fair outcome comparisons over equal follow-up windows, and a transparent scouting-allocation planner that separates public evidence from explicit assumptions.
+The contribution is a defensible public dataset of {num(N['analysis_signings'])} international amateur signings (2015-16 to 2026) audited for completeness and selection bias, outcome comparisons over fixed follow-up windows (reported both ways around the cancelled 2020 season), and a transparent scouting-allocation planner that separates public evidence from explicit assumptions.
 
 ## Key findings
 
@@ -440,12 +458,12 @@ The contribution is a defensible public dataset of {num(N['analysis_signings'])}
 |---|---|---|
 | Two countries supply most recorded signings | {F['market-composition']['observed']} | Strongly supported |
 | Most pool money goes to a small group of opening-day deals | {F['pool-concentration']['observed']} | Strongly supported (lower bound) |
-| Most signees never reach the upper minors | {F['funnel']['observed']} | Strongly supported |
+| Most signees never reach the upper minors | {F['funnel']['observed']} | Strongly supported (a range, because of 2020) |
 | Higher reported bonuses go with much higher development rates | {F['bonus-gradient']['observed']} | Strongly supported (association) |
-| Most MLB playing time came from players without a reported bonus | Reported-bonus signings: {pct(rep_pt['share_signings'])} of signings, {pct(rep_pt['share_playing_time'])} of MLB playing time; no reported bonus: {pct(early_pt['share_signings'] + later_pt['share_signings'])} of signings, {pct(early_pt['share_playing_time'] + later_pt['share_playing_time'])} of playing time (2015-16 to 2018-19 classes). | Strongly supported; "no reported bonus" is not the same as a low bonus |
-| Recent classes are developing more slowly | Double-A within five seasons: {pct(coh5['2015-16']['rate'])} (2015-16) vs. {pct(coh5['2021-22']['rate'], 1)} (2021-22) | Suggestive (causes cannot be separated) |
-| Public information does not forecast individuals | AUC {aa['auc']:.2f}, Brier skill {pct(aa['brier_skill'], 1)} over a base rate; a real-time model predicted {pct(rt['mean_pred'], 1)} reaching High-A within three seasons vs. {pct(rt['observed_rate'], 1)} observed | Strongly supported (no predictive model shipped) |
-| Planner (hypothetical default scenario) | Optimized plan gives {opt[top_i]} of {pdf['budget']} scout-days to {names[top_i]}; equal split reaches {pct(strat['Equal Allocation']['relative_value'])} of modeled value; {mc['robustness_label'].lower()} under {num(mc['draws'])} perturbed scenarios | Hypothetical scenario result |
+| Public prominence marks a high-yield minority, not most future major leaguers | Ranked prospects ({pct(rk15['flagged_share_signings'], 1)} of 2015-16 to 2018-19 signings) produced {pct(rk15['flagged_share_playing_time'])} of those classes' MLB playing time within seven seasons (95% interval {pct(rk15['flagged_share_ci_low'])}-{pct(rk15['flagged_share_ci_high'])}). | Suggestive |
+| Whether recent classes develop more slowly depends on how 2020 is counted | {F['cohort-comparison']['observed']} | Inconclusive |
+| Public information does not forecast individuals | Real-time test: AUC {rt['auc']:.2f}, Brier skill {pct(rt['brier_skill'], 1)} vs. a base rate; out-of-time skill at most {pct(aa['brier_skill'], 1)} | Strongly supported (no predictive model shipped) |
+| Planner (hypothetical default scenario) | With {pdf['budget']} budget units ({sum(opt)} scout-days after market costs), the optimized plan gives {opt[top_i]} scout-days to {names[top_i]}; equal split reaches {pct(strat['Equal Allocation']['relative_value'])} of modeled value; the plan changes substantially if the assumed total pool size changes | Hypothetical scenario result |
 
 What the public data does **not** support: claims that any market is undervalued, that a club's scouting was effective, or that a country holds untapped talent.
 
@@ -478,7 +496,7 @@ Baseball-Reference WAR was not used (Sports Reference's terms prohibit building 
 - **Population.** First free-agent contracts with an MLB organization for undrafted international amateurs aged 15.5-22 (players born in draft jurisdictions included only if signed before 17.5); Mexican League clubs' own signings and established professionals excluded. {num(N['all_signings'])} signings since July 2010 meet the scope rules.
 - **Coverage audit first.** Transaction-log capture of internationally born debutants is 98-99% from the 2016 debut class on but erratic and skewed toward eventual major leaguers before, so analysis starts with the 2015-16 signing period ([data quality report](reports/data_quality_report.md)).
 - **Identity resolution.** Signings and rankings carry MLB player ids (exact linkage); tracker bonuses are matched by rank and name, unique names, or name + club + period, with reviewed name variants documented. Missing bonuses are never zero.
-- **Fair outcomes.** Milestones counted in playable seasons after signing (2020 skipped); only players with a completed window enter a denominator; levels mapped across the 2021 restructuring; Wilson intervals; partial pooling for small groups; cumulative incidence with a competing exit.
+- **Fair outcomes.** Milestones counted in seasons after signing, with the cancelled 2020 season either skipped or counted (both reported; results that depend on the choice are shown as ranges or marked inconclusive); only players with a completed window enter a denominator; levels mapped across the 2021 restructuring; Wilson intervals; groups under 30 suppressed; MLB playing time measured within a fixed seven-season window.
 - **Modeling.** Regularized logistic models with signing-time features only, validated chronologically (including a strict real-time design); not admitted to the app ([validation report](reports/validation_report.md)).
 
 ## Data limitations

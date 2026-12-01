@@ -10,13 +10,14 @@ This project asks whether public international signing records and later develop
 What the public record supports:
 
 - **Where clubs sign players.** The Dominican Republic (49%) and Venezuela (35%) account for 84% of recorded signings; Venezuela's share rose from 31% (2015-17) to 38% (2024-26).
-- **How concentrated spending is.** Publicly reported signings of about $300,000 or more, roughly a tenth of each class, account for at least 50%-71% of league-wide initial bonus pools in every period from 2018-19 to 2026, and 92% of those deals (and 82% of ranked prospects') were completed on opening day, versus 36% of other signings.
-- **Base rates.** Of 3,941 players signed 2015-16 to 2018-19, 18.2% reached Double-A and 5.0% reached MLB within seven playable seasons.
-- **Price and development move together, steeply.** Double-A within five seasons rises from 15% for reported $300K-$499K bonuses to 49% for $2M+ versus 9.4% for signings with no reported bonus (2018-19 to 2021-22 classes).
-- **But most big-league playing time came from the unreported majority.** Players without a reported bonus were 95% of the 2015-16 to 2018-19 classes and produced 71% of the classes' MLB playing time; reported-bonus players were 4% of signings and produced 23%.
-- **Public information does not forecast individuals well.** Signing-time models ranked players better than chance (AUC about 0.61) but improved on a base rate by only 2.9%, and development rates shifted downward for recent classes. No predictive player model is used in the application.
+- **How concentrated spending is.** Publicly reported signings of about $300,000 or more, roughly a tenth of each class, account for at least 50%-71% of league-wide initial bonus pools in every period from 2018-19 to 2026. Over those periods, 92% of those deals (and 86% of ranked prospects') were completed on opening day, versus 41% of other signings.
+- **Base rates, as a range.** Of 3,941 players signed 2015-16 to 2018-19, 17.3%-18.2% reached Double-A and 4.2%-5.0% reached MLB within seven seasons; the range reflects whether the cancelled 2020 season counts as one of the seven.
+- **Price and development move together, steeply.** Double-A within five seasons rises from 15% for reported $300K-$499K bonuses to 49% for $2M+ versus 9.4% for signings with no reported bonus (2018-19 to 2021-22 classes); the gradient holds under either 2020 convention.
+- **Prominence marks a high-yield minority, not most future major leaguers.** Ranked prospects (3.2% of the 2015-16 to 2018-19 classes) produced 30% of those classes' MLB playing time within seven seasons (95% interval 19%-41%); the other 97% of signings produced the rest.
+- **Public information does not forecast individuals.** In a strict real-time test, signing-time models ranked players better than chance (AUC 0.67) but did not beat a simple base rate (Brier skill -1.0%); out-of-time skill for longer windows was at most 2.9%. No predictive player model is used in the application.
+- **Trends across 2020 are not established.** Whether recent classes are developing more slowly depends on how the cancelled 2020 season is counted.
 
-What it does not support: claims that any market is undervalued, that a club's scouting was effective or ineffective, or that a particular country holds untapped talent. Public data contains no scouting hours, evaluated-but-unsigned players, internal grades or complete bonus records. The project therefore pairs the descriptive evidence with a transparent scouting-allocation planner whose every input is an explicit, user-defined assumption.
+What it does not support: claims that any market is undervalued, that a club's scouting was effective or ineffective, or that a particular country holds untapped talent. Public data contains no scouting hours, evaluated-but-unsigned players, internal grades or complete bonus records. The project therefore pairs the descriptive evidence with a transparent scouting-allocation planner whose inputs are explicit assumptions the user controls (default pool sizes and uncertainty levels are derived from public signing records; everything else is hypothetical).
 
 ## 2. Research motivation
 
@@ -95,7 +96,8 @@ Results: ranked-list tracker entries medium 244, high 171, exact 50, reviewed 14
 ## 7. Outcome definitions
 
 - **Levels.** One ladder across the 2021 restructuring: Rookie/DSL; Rookie Advanced or short-season A (before 2021); Single-A; High-A; Double-A; Triple-A; MLB. Only MLB-affiliated teams count. Single-A attainment is not comparable across eras (short-season leagues disappeared in 2021), so High-A and above are the primary milestones.
-- **Follow-up.** Playable seasons after signing: July signings start the next season, January signings the same season, and the cancelled 2020 minor league season is skipped. A rate "within H seasons" includes only players whose H-th season has been completed: 8,696 players for three seasons, 6,696 for five and 3,941 for seven.
+- **Follow-up.** Seasons after signing: July signings start the next season, January signings the same season. A rate "within H seasons" includes only players whose H-th season has been completed: 8,696 players for three seasons, 6,696 for five and 3,941 for seven.
+- **The cancelled 2020 season.** Two conventions are reported for the same players. *Skipped* (primary): every player gets the same number of seasons with games, but players whose window spans 2020 are about a year older at its end. *Counted*: ages align, but those players have one fewer season with games. Neither is neutral; any result that changes between them is reported as a range or as inconclusive. The 2019-20 class is also unusual: 90% of its signings ever appeared in an affiliated game (the share that never played is several times that of other classes), because no minor league games were played in its first season.
 - **Pathway status.** Reached MLB; active (an affiliated game in 2025 or 2026); left affiliated ball (no affiliated game since 2024 or earlier); never appeared. Recent signings are "follow-up incomplete", never failures. Excluding players who never appeared changes the five-season Double-A rate from 12.7% to 13.2%.
 
 ## 8. Historical market findings
@@ -104,9 +106,20 @@ Results: ranked-list tracker entries medium 244, high 171, exact 50, reviewed 14
 
 **Composition.** The Dominican Republic (49%) and Venezuela (35%) account for 84% of 10,817 recorded signings (2015-16 to 2026). Venezuela's share rose from 31% (2015-17) to 38% (2024-26).
 
-**Organization participation.** All 30 clubs sign players in the Dominican Republic and Venezuela, where concentration is close to what random assignment would produce (concentration index 356 and 365 versus benchmarks near 335). Mexico is the clearest exception: the three most active clubs account for 27% of recorded Mexican signings (index 531 versus 355). This describes recorded acquisition activity, not scouting competition, and Mexican players bought from Mexican League clubs are not in the signing log.
+**Organization participation.** Each market is compared with what would happen if its signings were spread at random across 30 clubs (small markets look concentrated by chance alone):
 
-**Spending and timing.** Publicly reported signings of $300K or more (10%-15% of each period's signings) account for at least 50%-71% of league-wide initial bonus pools in every period from 2018-19 to 2026. 82% of ranked prospects and 92% of other $300K+ signings were completed on the period's opening day, versus 36% of signings without a reported bonus.
+| Birth country (200+ signings) | Signings | Clubs signing | Top-three club share | Expected at random |
+|---|---|---|---|---|
+| Dominican Republic | 5,340 | 30 | 15% | 11% |
+| Venezuela | 3,748 | 30 | 16% | 12% |
+| Mexico | 437 | 28 | 27% | 15% |
+| Cuba | 309 | 30 | 22% | 16% |
+| Colombia | 224 | 29 | 22% | 17% |
+| Panama | 218 | 29 | 16% | 17% |
+
+Among markets with at least 200 recorded signings, the three most active organizations account for 27% of Mexico's 437 signings, versus 15% expected if those signings were spread at random across 30 clubs (Dominican Republic 15% vs. 11%, Venezuela 16% vs. 12%). Smaller markets also look concentrated, but with too few signings to distinguish that from chance. This describes recorded acquisition activity, not scouting competition, and Mexican players bought from Mexican League clubs are not in the signing log.
+
+**Spending and timing.** From 2018-19 to 2026, publicly reported signings of $300K or more (10%-15% of each period's signings) account for at least 50%-71% of league-wide initial bonus pools in every period. Over the same periods, 86% of ranked prospects and 92% of other $300K+ signings were completed on opening day, versus 41% of signings without a reported bonus.
 
 ![Pool share](figures/fig03_pool_share.png)
 
@@ -120,23 +133,27 @@ Transaction dates show when deals were recorded, not when players were first eva
 
 ![Funnel](figures/fig05_funnel.png)
 
-| Milestone | Within 3 seasons | Within 5 seasons | Within 7 seasons |
+Share reaching each level or higher (first value: 2020 skipped; second: 2020 counted as a season):
+
+| Level | Within 3 seasons | Within 5 seasons | Within 7 seasons |
 |---|---|---|---|
-| Single-A (full-season) | 24.3% | 37.8% | 36.8% |
-| High-A | 8.0% | 23.6% | 26.7% |
-| Double-A | 2.8% | 12.7% | 18.2% |
-| Triple-A | 1.1% | 6.2% | 11.7% |
-| MLB | 0.2% | 2.3% | 5.0% |
+| Single-A (full-season) | 24.3% / 18.4% | 37.8% / 36.0% | 36.8% / 36.8% |
+| High-A | 8.0% / 5.2% | 23.6% / 19.7% | 26.7% / 26.4% |
+| Double-A | 2.8% / 1.8% | 12.7% / 8.6% | 18.2% / 17.3% |
+| Triple-A | 1.1% / 0.7% | 6.2% / 4.0% | 11.7% / 10.2% |
+| MLB | 0.2% / 0.1% | 2.3% / 1.4% | 5.0% / 4.2% |
+
+Different windows include different signing classes (seven seasons: 2015-16 to 2018-19 only), so rates are not comparable across columns.
 
 Denominators: 8,696 (3 seasons), 6,696 (5) and 3,941 (7).
 
-**Signing classes.** Double-A within five seasons fell from 15%-16% for the 2015-16 and 2016-17 classes to 9.9%-10.0% for the 2020-21 and 2021-22 classes, using the same five-season window. MLB within seven seasons fell from 7.1% (2015-16) to 3.4% (2018-19).
+**Signing classes.** Skipping the cancelled 2020 season, Double-A within five seasons fell from 15%-16% (2015-16 and 2016-17 classes) to 9.9%-10.0% (2020-21 and 2021-22). Counting 2020 as one of the five, the earlier classes reached 7.3%-10.3%, close to the recent classes. Players in the earlier classes were about a year older at the end of the skipped-season window (median age 23.1 vs. 21.7). For MLB within seven seasons, the 2015-16 class reached 7.1% (2020 skipped) or 6.1% (counted), and the 2018-19 class 3.4% or 2.5%. Conclusion: no trend across the 2020 gap is established.
 
 ![Cohorts](figures/fig07_cohorts.png)
 
-**Age and position.** Within five seasons, players signed at 19-22 reached Double-A at 16.0% versus 14.5% at 16; position players at 15.4% versus pitchers at 10.3%. In a multivariable model (associations only), odds ratios versus 16-year-olds were 1.31 (95% CI 1.03-1.68) for 19-22, 0.76 (95% CI 0.65-0.90) for pitchers and 3.57 (95% CI 2.83-4.49) for ranked prospects.
+**Age and position.** Within five seasons, players signed at 19-22 reached Double-A at 16.0% versus 14.5% at 16; position players at 15.4% versus pitchers at 10.3%. In a multivariable model (associations only; reference groups: age 16, position players, Dominican Republic, no reported bonus), odds ratios were 1.32 (95% CI 1.03-1.70) for signing at 19-22, 0.76 (95% CI 0.65-0.90) for pitchers, 5.52 (95% CI 4.11-7.43) for ranked prospects and 2.25 (95% CI 1.62-3.11) for unranked signings with a reported $300K+ bonus (reported only from 2018-19, so that estimate rests on those classes).
 
-**Markets.** Cuban-born signees reached Double-A within five seasons at 41% (n=180) versus 10.6% for Dominican-born signees (n=3,449). Cuban signees are older at signing and more often ranked; many had professional experience in Cuba. Adjusted for age, position, prominence and class, the Cuban odds ratio is still 4.58 (95% CI 3.25-6.46); this reflects selection (older, more experienced and more scrutinized signees), not inherent talent.
+**Markets.** Cuban-born signees reached Double-A within five seasons at 41% (n=180) versus 10.6% for Dominican-born signees (n=3,449). Cuban signees are older at signing, more often ranked, and many had professional experience in Cuba; public data cannot separate that selection from talent. Adjusted for age, position, prominence and class, the Cuban odds ratio is still 4.39 (95% CI 3.10-6.22). That is consistent with selection of older, more experienced and more scrutinized signees, but public data cannot separate selection from talent.
 
 ![Market outcomes](figures/fig08_market_outcomes.png)
 
@@ -158,9 +175,9 @@ Denominators: 8,696 (3 seasons), 6,696 (5) and 3,941 (7).
 
 The gradient is steep and survives expressing bonuses relative to each period's average pool (Double-A rates $1M-$1.99M 39%, $2M+ 45%, $300K-$499K 16%, $500K-$999K 26%). It is an association: price reflects consensus evaluation and also buys opportunity.
 
-**Bonus efficiency (bonus dollars only, not ROI).** Per $1M of reported bonus, $300K-$499K signings produced 0.41 Double-A players (95% CI 0.27-0.56) versus 0.17 for $2M+ (0.12-0.22): reported bonus dollars per Double-A player were $2.43M versus $5.98M. These figures ignore scouting, development, salary and opportunity costs and the value of trades, and they compare only players with reported bonuses.
+**Reported bonus dollars per milestone (descriptive only).** This ratio is simply each tier's attainment rate divided by its price, it covers only players with reported bonuses, and it does not show that cheaper signings are more efficient (it ignores everyone below the reporting threshold and every non-bonus cost). Per $1M of reported bonus, $300K-$499K signings produced 0.41 Double-A players (95% CI 0.27-0.56) versus 0.17 for $2M+ (0.12-0.22): reported bonus dollars per Double-A player were $2.43M versus $5.98M. These figures ignore scouting, development, salary and opportunity costs and the value of trades, and they compare only players with reported bonuses.
 
-**Where MLB playing time came from.** For players signed 2015-16 to 2018-19, signings with a reported bonus were 4% of signings and produced 23% of the group's MLB playing time. Players without a reported bonus (95% of signings) produced 71%, including 43% from non-Cuban players signed in the first 30 days of a period. Ranked prospects without a reported figure (n=23) produced 6%. The top 22 MLB players (10%) produced 41% of the cohorts' MLB playing time; removing the five largest contributors from the no-reported-bonus group still leaves it with 74%. "No reported bonus" is not the same as a small bonus: some Cuban and later-period signings received large unreported bonuses.
+**Where MLB playing time came from.** Playing time is measured inside each player's seven-season window, and definitions are held constant: ranking status is defined the same way every year, while "reported bonus" is consistent only in the 2018-19 class. Within each player's first seven seasons, ranked prospects (3.2% of the 2015-16 to 2018-19 classes) produced 30% of the classes' MLB playing time (95% interval 19%-41%). In the 2018-19 class, the only one with complete $300K+ bonus lists and seven completed seasons, the 10% of signings with a reported bonus produced 38% (12%-67%). Removing the five largest contributors from either group moves the ranked share to 19%-34%. Counting 2020 as a season, the ranked share is 35%. Ranked prospects reached MLB far more often per player (35 of 125) than other signings (163 of 3,816), so this is a statement about where public information stops, not about which players are undervalued. Within the 2018-19 class the interval is wide (36 players with MLB time), and removing that class's five largest reported-bonus contributors drops the reported share to 7%.
 
 **Examples.** Vladimir Guerrero Jr. ($3.90M, 2015) became an MLB regular; Elly De La Cruz signed for $65K in 2018 according to MLB.com and debuted in 2023; Bayron Lora ($4.20M, 2019) has not appeared in an affiliated game since 2021; Leo De Vries ($4.20M, 2024) reached Double-A in 2025 and remains unresolved.
 
@@ -183,7 +200,7 @@ Regularized logistic models used only signing-time information (age, position, b
 | mlb_7_out_of_time | signing_time | 2,233 | 0.627 | 2.1% |
 | mlb_7_out_of_time | signing_time_plus_market | 2,233 | 0.642 | 0.8% |
 
-- **Real-time design (High-A within three seasons).** For each test class, training used only players whose outcome window had closed before that class's signing period opened. The model ranked players reasonably (AUC 0.67) but predicted 9.9% would reach High-A when 5.6% did; the base rate itself shifted, so even the base-rate model's Brier skill is -0.1%.
+- **Real-time design (High-A within three seasons).** For each test class, training used only players whose outcome window had closed before that class's signing period opened. This is the primary test. The model ranked players reasonably (AUC 0.67) but its Brier skill was -1.0%: it predicted 9.9% would reach High-A when 5.6% did. The base rate itself shifted between the training and test classes, partly because training windows span the cancelled 2020 season. The meaning of "bonus reported" also changes in 2018-19, when $300K+ lists begin.
 - **Out-of-time designs (Double-A within five, MLB within seven).** Forward-chained by class; long-horizon labels would not have been available in real time, so these test stability across classes. Brier skill was 2.9% and 2.1%; prominence alone (ranking and bonus) achieved 2.7% for Double-A.
 - **Market increment.** Adding market changed the pooled Double-A Brier score by -0.0013 (bootstrap 95% CI -0.0028 to +0.0003), within noise.
 
@@ -199,7 +216,7 @@ U_m(x) = v_m · N_m · (1 − f_m) · (1 − exp(−r·x / N_m)),  v_m = 1 + β�
 
 maximize Σ U_m(x_m) subject to Σ c_m·x_m ≤ B and L_m ≤ x_m ≤ H_m, with x_m integer scout-days.
 
-β expresses how much the decision-maker values learning about less-understood markets; c is the relative cost of a scout-day. Utility is in "information value" units (value-weighted newly seen prospects), never WAR, dollars or probabilities. The optimized plan is the exact integer optimum by dynamic programming over 0.05-day budget units, verified against exhaustive enumeration; four rule-based strategies (equal; established-market emphasis ∝ N·f; exploration emphasis ∝ N·(1−f)·(0.5+u); balanced) are scored with the same objective. Defaults are hypothetical and documented: pool sizes proportional to each market's share of recorded signings (2020-21 to 2026) scaled to 1,000 prospects; uncertainty from the thinness of the public record; coverage, costs, r = 4.0 and β = 1.0 purely hypothetical.
+β expresses how much the decision-maker values learning about less-understood markets; c is the relative cost of a scout-day. Utility is in "information value" units (value-weighted unseen prospects that get evaluated), never WAR, dollars or probabilities; the objective does not model talent yield, price, signability or timing. The optimized plan is the exact integer optimum by dynamic programming over 0.05-day budget units, verified against exhaustive enumeration; four rule-based strategies (equal; established-market emphasis ∝ N·f; exploration emphasis ∝ N·(1−f)·(0.5+u); balanced) are scored with the same objective. Defaults: pool sizes proportional to each market's share of recorded signings (2020-21 to 2026) scaled to a total of 1,000 prospects, and uncertainty from the thinness of the public record; both derive from public signing records, which show where clubs sign players rather than where talent is. Coverage, costs, the 1,000 total, r = 4.0 and β = 1.0 are purely hypothetical.
 
 ## 13. Scenario analysis and sensitivity results
 
@@ -207,14 +224,25 @@ Under the default scenario (300 budget units), the optimized plan allocates Domi
 
 ![Planner](figures/fig10_planner.png)
 
-Across 2,000 perturbed scenarios (pool sizes varied by uncertainty level, coverage shifted a level 30% of the time, costs ±10%, evaluation rate ±20%), the median reallocation was 10% of the budget ("stable"). The most influential single assumptions were: Dominican Republic coverage moderate (54 scout-days move); Venezuela coverage extensive (53 scout-days move); Venezuela coverage limited (29 scout-days move). The decision is therefore most sensitive to what an organization believes about its existing coverage in its largest markets, precisely the quantity public data cannot measure.
+**The overall pool size matters most.** The default total of 1,000 evaluation-worthy prospects per period is an assumption. Scaling every pool changes the plan:
+
+| All pools scaled by | Total prospects | Optimized scout-days (Dominican Republic, Venezuela, Mexico, Colombia, Panama, Other Caribbean, Asia-Pacific) | Equal split, share of optimized value | Balanced rule |
+|---|---|---|---|---|
+| ×0.5 | 500 | 101, 109, 16, 9, 10, 7, 5 | 71% | 99% |
+| ×1 | 1,000 | 70, 120, 20, 12, 13, 10, 6 | 71% | 98% |
+| ×2 | 2,000 | 14, 136, 29, 18, 20, 14, 9 | 79% | 92% |
+| ×4 | 4,000 | 0, 110, 39, 28, 30, 21, 12 | 89% | 82% |
+
+With small pools relative to scouting capacity, small markets saturate after a few days and effort concentrates where large pools remain unseen; with large pools, extra days keep finding new players everywhere and effort shifts toward less-covered markets (at ×4 the Dominican Republic receives 0 scout-days).
+
+Across 2,000 perturbed scenarios (overall pool size varied by a common factor, each pool by its uncertainty level, coverage shifted a level 30% of the time, costs ±10%, evaluation rate ±20%), the median reallocation was 13% of the budget ("stable"). The most influential single assumptions were: Dominican Republic: coverage moderate (54 scout-days move); All markets: all prospect pools twice as large (53 scout-days move); Venezuela: coverage extensive (53 scout-days move). The decision is therefore most sensitive to beliefs about pool size and existing coverage, which are exactly the quantities public data cannot measure.
 
 ## 14. Practical scouting implications
 
-1. **Use public base rates as a floor, not a forecast.** About one in five signees reaches Double-A within seven seasons; recent classes are tracking lower.
-2. **Treat public price as a strong but partial signal.** The top of the market is well identified publicly (and decided by opening day); the large unreported tier is where most eventual MLB playing time originated and where private scouting has the most room to add value.
-3. **Do not read country rates as talent maps.** Market differences mostly reflect who gets signed.
-4. **Make allocation assumptions explicit.** The planner shows that the answer hinges on coverage and pool-size beliefs; measuring those internally is worth more than refining public-data models.
+1. **Use public base rates as ranges, not forecasts.** About one in six to one in five signees reaches Double-A within seven seasons, depending on how 2020 is counted; whether recent classes are developing more slowly is not established.
+2. **Treat public price as a strong but partial signal.** The top of the market is well identified publicly and completed by opening day, but most eventual MLB playing time came from players with no public ranking or price. Public information alone cannot single out most future major leaguers; whether private scouting could is a question for internal data, not something this project shows.
+3. **Do not read country rates as talent maps.** Market differences describe who gets signed.
+4. **Make allocation assumptions explicit.** The planner shows that the answer hinges on pool-size and coverage beliefs; measuring those internally is worth more than refining public-data models.
 
 ## 15. Limitations
 
