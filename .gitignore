@@ -1,0 +1,23 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Source data and player-level intermediates are not redistributed (see data/README.md)
+data/raw/
+data/interim/
+data/processed/*.parquet
+
+# Frontend
+app/node_modules/
+app/dist/
+app/test-results/
+app/playwright-report/
+
+# OS / editors / secrets
+.DS_Store
+.env
+.env.*
+*.local

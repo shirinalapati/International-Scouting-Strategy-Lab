@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "international-scouting-strategy-lab"
+version = "1.0.0"
+description = "Research pipeline for international amateur signings, player development outcomes and scouting resource allocation."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+    "requests>=2.31",
+    "pandas>=2.2",
+    "numpy>=1.26",
+    "scipy>=1.12",
+    "scikit-learn>=1.4",
+    "statsmodels>=0.14",
+    "lifelines>=0.28",
+    "matplotlib>=3.8",
+    "pyarrow>=15",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.setuptools.packages.find]
+include = ["research*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

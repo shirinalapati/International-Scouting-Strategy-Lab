@@ -1,0 +1,52 @@
+# International Scouting Strategy Lab: research configuration.
+# Every analytical choice that affects a published number lives here so it can be
+# audited and changed in one place.
+
+[project]
+name = "International Scouting Strategy Lab"
+random_seed = 20261130
+
+[acquisition]
+# Transaction log window (inclusive). Earlier months are fetched for the coverage audit.
+transactions_start = "2010-06-01"
+transactions_end = "2026-11-30"
+# Pipeline international prospect lists to request (years without a list are skipped).
+rankings_first_year = 2010
+rankings_last_year = 2026
+# Polite request pacing for public endpoints (seconds between requests).
+min_request_interval = 0.35
+# Batch size for multi-person requests to the MLB Stats API.
+people_batch_size = 60
+user_agent = "international-scouting-strategy-lab/1.0 (non-commercial baseball research)"
+
+[scope]
+# Jurisdictions whose amateurs enter through the MLB Rule 4 draft, not international free agency.
+draft_jurisdictions = ["USA", "Puerto Rico", "Canada", "U.S. Virgin Islands", "Guam", "American Samoa", "Northern Mariana Islands"]
+min_signing_age = 15.5
+max_signing_age = 22.999
+# Last completed affiliated season used for outcomes.
+last_observed_season = 2026
+outcome_cutoff_date = "2026-09-30"
+
+[outcomes]
+# Follow-up horizons are counted in playable professional seasons after signing.
+# The 2020 minor league season was cancelled and is not counted as a development season.
+cancelled_seasons = [2020]
+primary_development_horizon = 5   # seasons, used for Double-A attainment
+primary_mlb_horizon = 7           # seasons, used for MLB attainment
+supplementary_horizons = [3, 5, 7]
+
+[analysis]
+# Groups smaller than this are not shown as separate estimates.
+min_group_size = 30
+# Coverage threshold used to label a signing period as relatively comprehensive.
+comprehensive_capture_rate = 0.85
+bootstrap_reps = 2000
+confidence_level = 0.95
+
+[bonus]
+# Reported-bonus tiers (nominal USD) for the ranked-prospect bonus analysis. Public trackers
+# report bonuses only for ranked prospects (smallest reported: $300,000), so finer tiers below
+# $1M (e.g. under $100K) cannot be estimated from public data.
+tier_edges = [0, 1000000, 2000000, 1000000000]
+tier_labels = ["Under $1M", "$1M-$1.99M", "$2M+"]
