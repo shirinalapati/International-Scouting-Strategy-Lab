@@ -4,6 +4,7 @@ import { ChartCard, FindingCard, Legend, Loading, Segmented, Stat } from "../com
 import type { MarketData, Meta } from "../lib/data";
 import { int, money, pct, periodLabel, share } from "../lib/format";
 import { useData } from "../lib/hooks";
+import { mulberry32 } from "../lib/rng";
 
 type Row = MarketData["rows"][number];
 const Y = 0, M = 1, O = 2, P = 3, D = 4, B = 5, R = 6, T = 7, C = 8;
@@ -17,6 +18,28 @@ function quantile(sorted: number[], q: number) {
 
 const CAT = ["var(--cat-1)", "var(--cat-2)", "var(--cat-3)"];
 
+/** Expected share of the three most active clubs if n signings were spread at random across 30
+ *  clubs (seeded simulation, cached by n). Small markets look concentrated by chance alone. */
+const benchCache = new Map<number, number>();
+function randomTop3Share(n: number): number {
+  if (n <= 0) return 0;
+  const hit = benchCache.get(n);
+  if (hit !== undefined) return hit;
+  const rand = mulberry32(1000 + n);
+  const sims = 300;
+  let total = 0;
+  const counts = new Array(30).fill(0);
+  for (let s = 0; s < sims; s++) {
+    counts.fill(0);
+    for (let k = 0; k < n; k++) counts[Math.floor(rand() * 30)] += 1;
+    const sorted = counts.slice().sort((a, b) => b - a);
+    total += (sorted[0] + sorted[1] + sorted[2]) / n;
+  }
+  const v = total / sims;
+  benchCache.set(n, v);
+  return v;
+}
+
 export default function MarketOverview({ meta }: { meta: Meta }) {
   const { data, error } = useData<MarketData>("market");
   const years = meta.periods.map((p) => p.period_open_year);
@@ -25,7 +48,7 @@ export default function MarketOverview({ meta }: { meta: Meta }) {
   const [org, setOrg] = useState(-1);
   const [pos, setPos] = useState<"all" | "0" | "1">("all");
   const [view1, setView1] = useState<"country" | "time">("country");
-  const [view2, setView2] = useState<"period" | "country" | "pools">("period");
+  const [view2, setView2] = useState<"period" | "pools">("pools");
   const [view3, setView3] = useState<"timing" | "participation">("timing");
 
   const rows = useMemo<Row[]>(() => {
@@ -105,12 +128,6 @@ export default function MarketOverview({ meta }: { meta: Meta }) {
     .map((y) => ({ y, vals: thr.filter((r) => r[Y] === y).map((r) => r[B] as number) }))
     .filter((x) => x.vals.length >= 5)
     .map((x) => bonusRow(String(x.y), periodLabel(x.y), x.vals));
-  const byCountryBonusAll = data.markets
-    .map((m, i) => ({ m, vals: thr.filter((r) => r[M] === i).map((r) => r[B] as number) }))
-    .filter((x) => x.vals.length > 0)
-    .sort((a, b) => b.vals.length - a.vals.length);
-  const byCountryBonus = byCountryBonusAll.filter((x) => x.vals.length >= 10).map((x) => bonusRow(x.m, x.m, x.vals));
-  const fewBonus = byCountryBonusAll.filter((x) => x.vals.length < 10);
   const poolRows: BarRow[] = Object.keys(data.pools)
     .map(Number)
     .filter((y) => periodsInView.includes(y))
@@ -142,9 +159,12 @@ export default function MarketOverview({ meta }: { meta: Meta }) {
     { name: "Bonus not reported", color: CAT[2], test: (r: Row) => r[R] === 0 && r[B] === null },
   ];
   const checkpoints = [0, 1, 7, 14, 30, 45, 60, 90, 120, 150, 180, 210, 240, 270, 300, 334];
+  // Timing groups are compared only in periods with complete $300K+ lists (2018-19 onward), so
+  // "bonus not reported" means the same thing in every compared period.
+  const timingRows = rows.filter((r) => r[T] === 1);
   const timingSeries = groups
     .map((g) => {
-      const d = rows.filter(g.test).map((r) => r[D]);
+      const d = timingRows.filter(g.test).map((r) => r[D]);
       return { name: `${g.name} (n=${int(d.length)})`, color: g.color, points: checkpoints.map((c) => ({ x: c, y: d.length ? d.filter((v) => v <= c).length / d.length : 0 })), n: d.length };
     })
     .filter((s) => s.n > 0);
@@ -158,19 +178,22 @@ export default function MarketOverview({ meta }: { meta: Meta }) {
       const top3 = sorted.slice(0, 3).reduce((a, b) => a + b, 0) / Math.max(all.length, 1);
       const orgShare = org >= 0 ? (counts.get(org) ?? 0) / Math.max(all.length, 1) : 0;
       const value = org >= 0 ? orgShare : top3;
+      const bench = org >= 0 ? 1 / 30 : randomTop3Share(all.length);
       return {
         key: m,
         label: m,
         value,
-        display: org >= 0 ? pct(orgShare, 1) : `${pct(top3)} · ${counts.size} orgs`,
+        tick: bench,
+        display: org >= 0 ? pct(orgShare, 1) : `${pct(top3)} vs ${pct(bench)}`,
         tooltip: (
           <div>
             <div className="tt-value">{org >= 0 ? `${pct(orgShare, 1)} of ${m} signings` : `Top 3 organizations: ${pct(top3, 1)}`}</div>
             <div className="tt-title">{m}</div>
+            <div>{org >= 0 ? "Even share: 1 in 30 (3.3%)" : `Expected if signings were spread at random across 30 clubs: ${pct(bench, 1)}`}</div>
             <div>{int(all.length)} recorded signings by {counts.size} organizations</div>
           </div>
         ),
-        aria: `${m}: ${org >= 0 ? `${orgName} made ${pct(orgShare, 1)} of signings` : `top three organizations made ${pct(top3, 1)} of signings`}`,
+        aria: `${m}: ${org >= 0 ? `${orgName} made ${pct(orgShare, 1)} of signings` : `top three organizations made ${pct(top3, 1)} of signings, versus ${pct(bench, 1)} expected at random`}`,
       };
     });
 
@@ -281,7 +304,7 @@ export default function MarketOverview({ meta }: { meta: Meta }) {
         <ChartCard
           id="card-bonuses"
           title={view2 === "pools" ? "Reported bonuses as a share of initial bonus pools" : "Reported signing bonuses (median and middle half)"}
-          sub={view2 === "pools" ? `Lower bound · ${orgName ?? "all organizations"}` : `Signings reported at about $300K or more · ${scope}`}
+          sub={view2 === "pools" ? `Lower bound · ${orgName ?? "all organizations"}` : `Among signings reported at about $300K or more (the visible top of the market) · ${scope}`}
           tools={
             <Segmented
               small
@@ -289,9 +312,8 @@ export default function MarketOverview({ meta }: { meta: Meta }) {
               value={view2}
               onChange={setView2}
               options={[
-                { value: "period", label: "By period" },
-                { value: "country", label: "By country" },
                 { value: "pools", label: "Pool share" },
+                { value: "period", label: "Reported prices" },
               ]}
             />
           }
@@ -299,8 +321,8 @@ export default function MarketOverview({ meta }: { meta: Meta }) {
             view2 === "pools"
               ? { columns: ["Signing period", "Reported bonuses / initial pool"], rows: poolRows.map((r) => [r.label, r.display]), numeric: [1] }
               : {
-                  columns: [view2 === "period" ? "Signing period" : "Birth country", "Median", "25th pct.", "75th pct.", "Reported"],
-                  rows: (view2 === "period" ? byPeriodBonus : byCountryBonus).map((r) => [r.label, money(r.value, 2), money(r.lo, 2), money(r.hi, 2), r.display.split("n=")[1]]),
+                  columns: ["Signing period", "Median", "25th pct.", "75th pct.", "Reported"],
+                  rows: byPeriodBonus.map((r) => [r.label, money(r.value, 2), money(r.lo, 2), money(r.hi, 2), r.display.split("n=")[1]]),
                   numeric: [1, 2, 3, 4],
                 }
           }
@@ -316,15 +338,6 @@ export default function MarketOverview({ meta }: { meta: Meta }) {
             ) : (
               <p className="muted">Bonus lists covering all $300K+ signings exist from 2018-19 onward; choose a range that includes those periods.</p>
             ))}
-          {view2 === "country" &&
-            (byCountryBonus.length ? (
-              <>
-                <DotIntervals rows={byCountryBonus} tickFormat={(v) => money(v)} axisLabel="Reported bonus (line spans the middle half)" />
-                {fewBonus.length > 0 && <p className="muted" style={{ fontSize: 12.5, margin: "6px 0 0" }}>Not shown (fewer than 10 reported bonuses): {fewBonus.map((x) => `${x.m} (${x.vals.length})`).join(", ")}.</p>}
-              </>
-            ) : (
-              <p className="muted">Too few reported bonuses for this selection.</p>
-            ))}
           {view2 === "pools" &&
             (poolRows.length ? (
               <HBars rows={poolRows} tickFormat={(v) => pct(v)} max={1} axisLabel="Reported bonuses ÷ initial pool" refLine={{ value: 1, label: "100%" }} />
@@ -338,7 +351,13 @@ export default function MarketOverview({ meta }: { meta: Meta }) {
         <ChartCard
           id="card-timing"
           title={view3 === "timing" ? "When signings are completed" : orgName ? `${orgName}: share of each market's signings` : "How concentrated each market's signings are"}
-          sub={view3 === "timing" ? `Cumulative share by days after the signing period opened · ${scope}` : orgName ? "Line marks an even 1-in-30 share" : "Share made by the three most active organizations (markets with 30+ signings)"}
+          sub={
+            view3 === "timing"
+              ? `Cumulative share by days after the period opened · 2018-19 onward (complete $300K+ lists) within ${scope}`
+              : orgName
+                ? "Tick marks an even 1-in-30 share"
+                : "Share made by the three most active clubs; tick = expected if signings were spread at random (markets with 30+ signings)"
+          }
           tools={
             <Segmented
               small
@@ -354,7 +373,7 @@ export default function MarketOverview({ meta }: { meta: Meta }) {
           table={
             view3 === "timing"
               ? { columns: ["Days after opening", ...timingSeries.map((s) => s.name)], rows: checkpoints.map((c, i) => [c, ...timingSeries.map((s) => pct(s.points[i].y, 1))]), numeric: [0, 1, 2, 3] }
-              : { columns: ["Birth country", orgName ? "Share of signings" : "Top three organizations"], rows: partRows.map((r) => [r.label, r.display]), numeric: [1] }
+              : { columns: ["Birth country", orgName ? "Share of signings" : "Top three organizations vs. random expectation"], rows: partRows.map((r) => [r.label, r.display]), numeric: [1] }
           }
           caveat={
             view3 === "timing" ? (
@@ -363,7 +382,7 @@ export default function MarketOverview({ meta }: { meta: Meta }) {
               </>
             ) : (
               <>
-                <strong>Interpretation:</strong> this describes recorded signings only; it is not a measure of scouting competition or bidding. Mexican players acquired by purchase from Mexican League clubs are not in the signing log.
+                <strong>Interpretation:</strong> this describes recorded signings only; it is not a measure of scouting competition or bidding. Markets with few signings look concentrated by chance, which the tick accounts for. Mexican players acquired by purchase from Mexican League clubs are not in the signing log.
               </>
             )
           }
@@ -383,10 +402,10 @@ export default function MarketOverview({ meta }: { meta: Meta }) {
                 />
               </>
             ) : (
-              <p className="muted">No signings match these filters.</p>
+              <p className="muted">No signings in periods with complete $300K+ lists (2018-19 onward) match these filters.</p>
             )
           ) : partRows.length ? (
-            <HBars rows={partRows} tickFormat={(v) => pct(v)} refLine={orgName ? { value: 1 / 30, label: "1 in 30" } : { value: 0.1, label: "even spread" }} />
+            <HBars rows={partRows} tickFormat={(v) => pct(v)} />
           ) : (
             <p className="muted">No market has 30 or more signings in this selection.</p>
           )}

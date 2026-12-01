@@ -37,8 +37,74 @@ export function fitLabel(label: string, width: number): string {
   return label.length <= maxChars ? label : `${label.slice(0, maxChars - 1).trimEnd()}…`;
 }
 
+/** Split a label into at most two lines of `maxChars`; null when no single break makes it fit. */
+export function twoLines(label: string, maxChars: number): [string, string] | null {
+  const words = label.split(" ");
+  for (let i = words.length - 1; i > 0; i--) {
+    const a = words.slice(0, i).join(" ");
+    const b = words.slice(i).join(" ");
+    if (a.length <= maxChars && b.length <= maxChars) return [a, b];
+  }
+  return null;
+}
+
+/** Right-aligned row label: one line if it fits, two lines if one break makes it fit, else truncated. */
+function RowLabel({ label, x, y, width }: { label: string; x: number; y: number; width: number }) {
+  const maxChars = Math.max(Math.floor((width - 10) / 6.4), 4);
+  const split = label.length > maxChars ? twoLines(label, maxChars) : null;
+  if (!split) {
+    return (
+      <text x={x} y={y + 4} textAnchor="end">
+        {fitLabel(label, width)}
+      </text>
+    );
+  }
+  return (
+    <text x={x} y={y - 2} textAnchor="end">
+      <tspan x={x}>{split[0]}</tspan>
+      <tspan x={x} dy={13}>
+        {split[1]}
+      </tspan>
+    </text>
+  );
+}
+
+/** Axis title lines: one line if it fits the chart width (~6.3px per character at 12px), otherwise two. */
+export function axisLines(label: string | undefined, width: number): string[] {
+  if (!label) return [];
+  const maxChars = Math.max(Math.floor((width - 8) / 6.3), 8);
+  if (label.length <= maxChars) return [label];
+  return twoLines(label, maxChars) ?? [label];
+}
+
+/** Axis title centered under the plot but shifted, if needed, so every line stays inside the chart. */
+function AxisTitle({ lines, cx, width, bottom }: { lines: string[]; cx: number; width: number; bottom: number }) {
+  return (
+    <>
+      {lines.map((line, i) => {
+        const half = (line.length * 6.3) / 2;
+        const xPos = Math.max(Math.min(cx, width - half - 4), half + 4);
+        return (
+          <text key={i} x={xPos} y={bottom - (lines.length - 1 - i) * 14} textAnchor="middle">
+            {line}
+          </text>
+        );
+      })}
+    </>
+  );
+}
+
 function niceTicks(max: number, count = 4): number[] {
   return scaleLinear().domain([0, max]).nice(count).ticks(count);
+}
+
+/** Which tick labels to draw: the first and last always, in-between ones only where labels have room. */
+export function tickLabelShown(i: number, ticks: number[], plotWidth: number, fmt: (v: number) => string): boolean {
+  const n = ticks.length;
+  if (n <= 2 || i === 0 || i === n - 1) return true;
+  const need = Math.max(...ticks.map((t) => fmt(t).length)) * 6.6 + 10;
+  const k = Math.max(1, Math.ceil(need / (plotWidth / (n - 1))));
+  return i % k === 0 && n - 1 - i >= k;
 }
 
 /** Fewer axis ticks on narrow plots so labels never collide (~70px per tick label). */
@@ -54,6 +120,8 @@ export interface BarRow {
   color?: string;
   lo?: number;
   hi?: number;
+  /** Optional per-row reference value drawn as a short vertical tick (e.g. a random benchmark). */
+  tick?: number;
   tooltip: ReactNode;
   aria: string;
 }
@@ -74,20 +142,23 @@ export function HBars(props: {
   const labelW = props.labelWidth ?? Math.min(Math.max(longest * 6.6 + 10, 70), width < 480 ? 120 : 190);
   const valueW = Math.min(Math.max(...props.rows.map((r) => r.display.length), 3) * 7 + 12, 130);
   const top = 4;
-  const axisH = props.axisLabel ? 38 : 24;
+  const titleLines = axisLines(props.axisLabel, width);
+  const axisH = 24 + 14 * titleLines.length;
   const h = props.rows.length * rowH + top + axisH;
-  const dataMax = Math.max(props.max ?? 0, ...props.rows.map((r) => Math.max(r.hi ?? r.value, r.value)), 1e-9);
+  const dataMax = Math.max(props.max ?? 0, ...props.rows.map((r) => Math.max(r.hi ?? r.value, r.value, r.tick ?? 0)), 1e-9);
   const ticks = niceTicks(dataMax, tickCount(width - valueW - labelW));
   const x = scaleLinear().domain([0, ticks[ticks.length - 1]]).range([labelW, Math.max(width - valueW, labelW + 40)]);
   return (
     <div className="chart" ref={ref} onPointerLeave={() => setTip(null)}>
       <svg width={width} height={h} role="img" aria-label={props.rows.map((r) => r.aria).join("; ")}>
-        {ticks.map((t) => (
+        {ticks.map((t, i) => (
           <g key={t}>
             <line className="gridline" x1={x(t)} x2={x(t)} y1={top} y2={h - axisH} />
-            <text className="tick" x={x(t)} y={h - axisH + 15} textAnchor="middle">
-              {props.tickFormat(t)}
-            </text>
+            {tickLabelShown(i, ticks, x.range()[1] - x.range()[0], props.tickFormat) && (
+              <text className="tick" x={x(t)} y={h - axisH + 15} textAnchor="middle">
+                {props.tickFormat(t)}
+              </text>
+            )}
           </g>
         ))}
         <line className="axisline" x1={labelW} x2={labelW} y1={top} y2={h - axisH} />
@@ -113,10 +184,11 @@ export function HBars(props: {
               onPointerMove={(e) => show(e.nativeEvent.offsetX)}
             >
               <rect className="hit hitbox" x={0} y={yMid - rowH / 2} width={width} height={rowH} fill="transparent" />
-              <text x={labelW - 8} y={yMid + 4} textAnchor="end">
-                {fitLabel(r.label, labelW)}
-              </text>
+              <RowLabel label={r.label} x={labelW - 8} y={yMid} width={labelW} />
               <path className="mark" d={roundedBar(x(0), x(r.value), yMid, 16)} fill={r.color ?? "var(--accent)"} />
+              {r.tick !== undefined && (
+                <line x1={x(r.tick)} x2={x(r.tick)} y1={yMid - 11} y2={yMid + 11} stroke="var(--ink-2)" strokeWidth={2} />
+              )}
               {r.lo !== undefined && r.hi !== undefined && (
                 <g stroke="var(--ink-2)" strokeWidth={1.25}>
                   <line x1={x(r.lo)} x2={x(r.hi)} y1={yMid} y2={yMid} />
@@ -124,17 +196,13 @@ export function HBars(props: {
                   <line x1={x(r.hi)} x2={x(r.hi)} y1={yMid - 4} y2={yMid + 4} />
                 </g>
               )}
-              <text className="val" x={x(Math.max(r.value, r.hi ?? 0)) + 6} y={yMid + 4}>
+              <text className="val" x={x(Math.max(r.value, r.hi ?? 0, r.tick ?? 0)) + 6} y={yMid + 4}>
                 {r.display}
               </text>
             </g>
           );
         })}
-        {props.axisLabel && (
-          <text x={(labelW + width - valueW) / 2} y={h - 4} textAnchor="middle">
-            {props.axisLabel}
-          </text>
-        )}
+        <AxisTitle lines={titleLines} cx={(labelW + width - valueW) / 2} width={width} bottom={h - 4} />
       </svg>
       <TooltipBox tip={tip} width={width} />
     </div>
@@ -151,6 +219,8 @@ export interface DotRow {
   tooltip: ReactNode;
   aria: string;
   color?: string;
+  /** Optional second estimate drawn as an open circle (e.g. an alternative convention). */
+  alt?: number;
 }
 
 export function DotIntervals(props: { rows: DotRow[]; tickFormat: (v: number) => string; axisLabel?: string; max?: number }) {
@@ -161,19 +231,22 @@ export function DotIntervals(props: { rows: DotRow[]; tickFormat: (v: number) =>
   const labelW = Math.min(Math.max(longest * 6.6 + 10, 70), width < 480 ? 130 : 220);
   const valueW = Math.min(Math.max(...props.rows.map((r) => r.display.length), 3) * 7 + 14, 130);
   const top = 4;
-  const axisH = props.axisLabel ? 38 : 24;
+  const titleLines = axisLines(props.axisLabel, width);
+  const axisH = 24 + 14 * titleLines.length;
   const h = props.rows.length * rowH + top + axisH;
-  const ticks = niceTicks(Math.max(props.max ?? 0, ...props.rows.map((r) => r.hi), 1e-9), tickCount(width - valueW - labelW));
+  const ticks = niceTicks(Math.max(props.max ?? 0, ...props.rows.map((r) => Math.max(r.hi, r.alt ?? 0)), 1e-9), tickCount(width - valueW - labelW));
   const x = scaleLinear().domain([0, ticks[ticks.length - 1]]).range([labelW, Math.max(width - valueW, labelW + 40)]);
   return (
     <div className="chart" ref={ref} onPointerLeave={() => setTip(null)}>
       <svg width={width} height={h} role="img" aria-label={props.rows.map((r) => r.aria).join("; ")}>
-        {ticks.map((t) => (
+        {ticks.map((t, i) => (
           <g key={t}>
             <line className="gridline" x1={x(t)} x2={x(t)} y1={top} y2={h - axisH} />
-            <text className="tick" x={x(t)} y={h - axisH + 15} textAnchor="middle">
-              {props.tickFormat(t)}
-            </text>
+            {tickLabelShown(i, ticks, x.range()[1] - x.range()[0], props.tickFormat) && (
+              <text className="tick" x={x(t)} y={h - axisH + 15} textAnchor="middle">
+                {props.tickFormat(t)}
+              </text>
+            )}
           </g>
         ))}
         {props.rows.map((r, i) => {
@@ -182,22 +255,19 @@ export function DotIntervals(props: { rows: DotRow[]; tickFormat: (v: number) =>
           return (
             <g key={r.key} className="row" tabIndex={0} aria-label={r.aria} onFocus={() => show(x(r.value))} onBlur={() => setTip(null)} onPointerMove={(e) => show(e.nativeEvent.offsetX)}>
               <rect className="hit hitbox" x={0} y={yMid - rowH / 2} width={width} height={rowH} fill="transparent" />
-              <text x={labelW - 8} y={yMid + 4} textAnchor="end">
-                {fitLabel(r.label, labelW)}
-              </text>
+              <RowLabel label={r.label} x={labelW - 8} y={yMid} width={labelW} />
               <line x1={x(r.lo)} x2={x(r.hi)} y1={yMid} y2={yMid} stroke="var(--axis)" strokeWidth={3} strokeLinecap="round" />
+              {r.alt !== undefined && (
+                <circle cx={x(r.alt)} cy={yMid} r={4.5} fill="var(--surface)" stroke="var(--ink-2)" strokeWidth={2} />
+              )}
               <circle className="mark" cx={x(r.value)} cy={yMid} r={5.5} fill={r.color ?? "var(--accent)"} stroke="var(--surface)" strokeWidth={2} />
-              <text className="val" x={Math.max(x(r.hi), x(r.value)) + 8} y={yMid + 4}>
+              <text className="val" x={Math.max(x(r.hi), x(r.value), x(r.alt ?? 0)) + 8} y={yMid + 4}>
                 {r.display}
               </text>
             </g>
           );
         })}
-        {props.axisLabel && (
-          <text x={(labelW + width - valueW) / 2} y={h - 4} textAnchor="middle">
-            {props.axisLabel}
-          </text>
-        )}
+        <AxisTitle lines={titleLines} cx={(labelW + width - valueW) / 2} width={width} bottom={h - 4} />
       </svg>
       <TooltipBox tip={tip} width={width} />
     </div>
@@ -225,7 +295,8 @@ export function Lines(props: {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hoverX, setHoverX] = useState<number | null>(null);
   const h = props.height ?? 240;
-  const m = { l: 44, r: props.endLabels && width > 520 ? 120 : 14, t: 8, b: props.axisLabel ? 42 : 28 };
+  const titleLines = axisLines(props.axisLabel, width);
+  const m = { l: 44, r: props.endLabels && width > 520 ? 120 : 14, t: 8, b: 28 + 14 * titleLines.length };
   const allX = props.series.flatMap((s) => s.points.map((p) => p.x));
   const xmin = Math.min(...allX);
   const xmax = Math.max(...allX);
@@ -306,11 +377,7 @@ export function Lines(props: {
             })}
           </g>
         )}
-        {props.axisLabel && (
-          <text x={(m.l + width - m.r) / 2} y={h - 6} textAnchor="middle">
-            {props.axisLabel}
-          </text>
-        )}
+        <AxisTitle lines={titleLines} cx={(m.l + width - m.r) / 2} width={width} bottom={h - 6} />
       </svg>
       {hoverX !== null && (
         <TooltipBox
@@ -380,9 +447,7 @@ export function AllocationChart({ rows, max }: { rows: AllocRow[]; max: number }
           return (
             <g key={r.key} className="row" tabIndex={0} aria-label={r.aria} onFocus={() => show(x(r.days))} onBlur={() => setTip(null)} onPointerMove={(e) => show(e.nativeEvent.offsetX)}>
               <rect className="hit hitbox" x={0} y={yMid - rowH / 2} width={width} height={rowH} fill="transparent" />
-              <text x={labelW - 8} y={yMid + 4} textAnchor="end">
-                {fitLabel(r.label, labelW)}
-              </text>
+              <RowLabel label={r.label} x={labelW - 8} y={yMid} width={labelW} />
               <path className="mark" d={roundedBar(x(0), x(r.days), yMid, 16)} fill="var(--accent)" />
               {r.p10 !== undefined && r.p90 !== undefined && (
                 <line x1={x(r.p10)} x2={x(r.p90)} y1={yMid} y2={yMid} stroke="var(--ink)" strokeOpacity={0.55} strokeWidth={2} strokeLinecap="round" />

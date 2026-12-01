@@ -100,6 +100,17 @@ describe("optimizer invariants", () => {
       expect(r.daysMoved).toBeGreaterThanOrEqual(0);
       if (i > 0) expect(r.daysMoved).toBeLessThanOrEqual(rows[i - 1].daysMoved);
     });
+    // The overall pool size is always tested, matching the Python reference.
+    const global = rows.filter((r) => r.market === "All markets").map((r) => r.change);
+    expect(global).toEqual(expect.arrayContaining(["all prospect pools half as large", "all prospect pools twice as large"]));
+  });
+
+  it("Monte Carlo spread grows when pools are uncertain overall", () => {
+    // With the common pool-scale factor, allocations vary even if every market is labeled low-uncertainty.
+    const calm = ms.map((m) => ({ ...m, uncertainty: "Low" as const }));
+    const r = monteCarlo(calm, 300, 4, 1, 200, 11);
+    const spread = r.p90.reduce((s, v, i) => s + (v - r.p10[i]), 0);
+    expect(spread).toBeGreaterThan(0);
   });
 
   it("handles extreme inputs", () => {

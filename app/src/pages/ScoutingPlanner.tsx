@@ -46,6 +46,8 @@ export default function ScoutingPlanner() {
 function Planner({ data }: { data: PlannerData }) {
   const [sc, setSc] = useState<Scenario>(() => defaults(data));
   const [strategy, setStrategy] = useState<StrategyName>("Optimized Scenario");
+  // Upper end of the per-market pool sliders; it grows when the total pool is raised so no slider is pinned at its maximum.
+  const [marketMax, setMarketMax] = useState(600);
   const quick = useDebounced(sc, 120);
   const slow = useDebounced(sc, 450);
 
@@ -69,6 +71,14 @@ function Planner({ data }: { data: PlannerData }) {
   const reset = () => {
     setSc(defaults(data));
     setStrategy("Optimized Scenario");
+    setMarketMax(600);
+  };
+  const poolTotal = Math.round(sc.markets.reduce((s, m) => s + m.pool, 0));
+  const setPoolTotal = (total: number) => {
+    const cur = sc.markets.reduce((acc, m) => acc + m.pool, 0) || 1;
+    const markets = sc.markets.map((m) => ({ ...m, pool: Math.max(1, (m.pool * total) / cur) }));
+    setSc((s) => ({ ...s, markets }));
+    setMarketMax((mx) => Math.max(mx, Math.ceil((Math.max(...markets.map((m) => m.pool)) * 1.25) / 50) * 50));
   };
 
   const alloc = result.st[strategy];
@@ -122,11 +132,13 @@ function Planner({ data }: { data: PlannerData }) {
   const totalDays = alloc.days.reduce((a, b) => a + b, 0);
   const sensText = (s: { market: string; change: string; daysMoved: number }) => {
     const c = s.change;
-    const what = c.startsWith("coverage ")
-      ? `${s.market}'s existing coverage were ${c.replace("coverage ", "")}`
-      : c.startsWith("uncertainty ")
-        ? `${s.market}'s uncertainty were ${c.replace("uncertainty ", "")}`
-        : `${s.market}'s prospect pool were ${c.replace("prospect pool ", "")}`;
+    const what = s.market === "All markets"
+      ? c.replace("all prospect pools", "all prospect pools were")
+      : c.startsWith("coverage ")
+        ? `${s.market}'s existing coverage were ${c.replace("coverage ", "")}`
+        : c.startsWith("uncertainty ")
+          ? `${s.market}'s uncertainty were ${c.replace("uncertainty ", "")}`
+          : `${s.market}'s prospect pool were ${c.replace("prospect pool ", "")}`;
     return `If ${what}, ${s.daysMoved} scout-day${s.daysMoved === 1 ? "" : "s"} would shift between markets.`;
   };
   const spentUnits = alloc.spent;
@@ -139,7 +151,7 @@ function Planner({ data }: { data: PlannerData }) {
       </div>
       <div className="hypo-banner" role="note">
         <div>
-          <strong>Scenario simulator, not an assessment.</strong> Every input below is a hypothetical assumption. Results are modeled "information value" for planning conversations; they are not estimates of any organization's real coverage, of WAR, or of the chance of finding an MLB player.
+          <strong>Scenario simulator, not an assessment.</strong> Every input below is an assumption you can change. Default prospect-pool sizes and uncertainty levels are derived from public signing records, which show where clubs have signed players, not where talent is; all other defaults are hypothetical. Results are modeled "information value" (unseen prospects evaluated) for planning conversations, not estimates of any organization's real coverage, of WAR, or of the chance of finding an MLB player.
         </div>
       </div>
 
@@ -180,6 +192,15 @@ function Planner({ data }: { data: PlannerData }) {
               <span className="hint">How much extra each evaluation is worth in a market you understand less well</span>
             </div>
 
+            <div className="control-row">
+              <label htmlFor="pooltotal">Total prospect pool, all markets (assumed)</label>
+              <strong>{int(poolTotal)}</strong>
+              <input id="pooltotal" type="range" min={250} max={4000} step={50} value={Math.min(4000, Math.max(250, poolTotal))} onChange={(e) => setPoolTotal(Number(e.target.value))} style={{ gridColumn: "1 / -1" }} />
+              <span className="hint">
+                Evaluation-worthy prospects per period relative to your scouting capacity. Moving this rescales every market below. Larger pools mean extra days keep finding new players everywhere, which shifts effort toward less-covered markets; this is usually the most influential assumption.
+              </span>
+            </div>
+
             <div className="mkt-table" role="group" aria-label="Market assumptions">
               <div className="mkt-row mkt-head">
                 <span>Market</span>
@@ -196,7 +217,7 @@ function Planner({ data }: { data: PlannerData }) {
                       {ctx && <small>{pct(ctx.share_2021_26)} of recent signings</small>}
                     </span>
                     <span className="pool-cell">
-                      <input type="range" min={1} max={600} step={1} value={Math.round(m.pool)} aria-label={`${m.name} assumed prospect pool`} onChange={(e) => setMarket(i, { pool: Number(e.target.value) })} />
+                      <input type="range" min={1} max={marketMax} step={1} value={Math.round(m.pool)} aria-label={`${m.name} assumed prospect pool`} onChange={(e) => setMarket(i, { pool: Number(e.target.value) })} />
                       <output>{Math.round(m.pool)}</output>
                     </span>
                     <label className="mini">

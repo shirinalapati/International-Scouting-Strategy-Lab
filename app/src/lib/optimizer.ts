@@ -1,7 +1,10 @@
 /**
  * Scouting resource allocation — browser implementation of research/optimization/allocator.py.
  *
- * All inputs are hypothetical, user-defined assumptions. For market m:
+ * All inputs are assumptions the user can change. Default pool sizes and uncertainty levels are
+ * derived from public signing records (where clubs have signed players, not where talent is); all
+ * other defaults are hypothetical. The objective counts unseen prospects that get evaluated
+ * (weighted by a learning value), not talent yield, price or signability. For market m:
  *   U_m(x) = v_m · N_m · (1 − f_m) · (1 − exp(−r·x / N_m)),   v_m = 1 + β·u_m
  * N_m = assumed prospect pool, f_m = share already covered, u_m = uncertainty (0, 0.5, 1),
  * r = prospects evaluated per scout-day, β = weight on learning about less-understood markets.
@@ -39,6 +42,7 @@ export const COVERAGE_LEVELS: Record<Coverage, number> = { Limited: 0.2, Moderat
 export const UNCERTAINTY_LEVELS: Record<Uncertainty, number> = { Low: 0, Medium: 0.5, High: 1 };
 export const UNCERTAINTY_SIGMA: Record<Uncertainty, number> = { Low: 0.15, Medium: 0.35, High: 0.6 };
 export const UNITS_PER_DAY = 20;
+export const POOL_SCALE_SIGMA = 0.5;
 export const STRATEGY_NAMES = [
   "Optimized Scenario",
   "Balanced Strategy",
@@ -303,7 +307,10 @@ export function monteCarlo(raw: Market[], budget: number, r: number, beta: numbe
   const regrets = Object.fromEntries(STRATEGY_NAMES.map((k) => [k, 0])) as Record<StrategyName, number>;
   for (let d = 0; d < draws; d++) {
     const rr = r * Math.exp(normal(rand) * 0.2);
-    const pm = perturb(ms, rand);
+    // The overall size of the pools relative to scouting capacity is uncertain and strongly affects
+    // the answer, so every draw also rescales all pools together (same as the Python reference).
+    const common = Math.exp(normal(rand) * POOL_SCALE_SIGMA);
+    const pm = perturb(ms, rand).map((m) => ({ ...m, pool: m.pool * common }));
     const best = optimizeFast(pm, budget, rr, beta);
     best.days.forEach((v, i) => perMarket[i].push(v));
     dists.push(best.days.reduce((s, v, i) => s + Math.abs(v - baseOpt[i]), 0) / (2 * Math.max(budget, 1e-9)));
@@ -344,6 +351,13 @@ export function sensitivity(raw: Market[], budget: number, r: number, beta: numb
   const ms = sanitize(raw);
   const base = optimizeFast(ms, budget, r, beta).days;
   const rows: SensitivityRow[] = [];
+  for (const [label, factor] of [
+    ["all prospect pools half as large", 0.5],
+    ["all prospect pools twice as large", 2],
+  ] as const) {
+    const nd = optimizeFast(ms.map((m) => ({ ...m, pool: m.pool * factor })), budget, r, beta).days;
+    rows.push({ market: "All markets", change: label, daysMoved: Math.floor(nd.reduce((s, v, k) => s + Math.abs(v - base[k]), 0) / 2), ownChange: 0 });
+  }
   ms.forEach((m, i) => {
     const variants: [string, Market][] = [
       ["prospect pool 25% smaller", { ...m, pool: m.pool * 0.75 }],

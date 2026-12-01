@@ -95,7 +95,7 @@ test.describe("Market Overview", () => {
     await first.getByRole("button", { name: "Show table" }).click();
     await expect(first.locator("table tbody tr").first()).toBeVisible();
     const bonus = page.locator("#card-bonuses");
-    for (const name of ["By country", "Pool share", "By period"]) {
+    for (const name of ["Reported prices", "Pool share"]) {
       await bonus.getByRole("button", { name }).click();
       await expect(bonus.locator("svg").first()).toBeVisible();
     }
@@ -120,11 +120,28 @@ test.describe("Player Outcomes", () => {
     await page.goto("./#/outcomes");
     const group = page.getByRole("group", { name: "Outcome and follow-up window" });
     await group.getByRole("button", { name: "MLB · 7 seasons" }).click();
-    await expect(page.getByRole("heading", { name: "Highest level reached within 7 seasons" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Share reaching each level within 7 seasons" })).toBeVisible();
     await group.getByRole("button", { name: "High-A · 3 seasons" }).click();
-    await expect(page.getByRole("heading", { name: "Highest level reached within 3 seasons" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Share reaching each level within 3 seasons" })).toBeVisible();
     await page.getByRole("button", { name: "By signing class" }).click();
     await expect(page.locator(".card").first().locator("svg circle").first()).toBeVisible();
+  });
+
+  test("the 2020 season toggle switches every chart without changing the players counted", async ({ page }) => {
+    await page.goto("./#/outcomes");
+    const first = page.locator(".card").first();
+    const sub = first.locator(".sub");
+    await expect(sub).toContainText("2020 skipped");
+    const players = (await sub.innerText()).split(" players")[0];
+    const svg0 = await first.locator("svg").innerHTML();
+    const toggle = page.getByRole("group", { name: "How to count the cancelled 2020 season" });
+    await toggle.getByRole("button", { name: "Count it as a season" }).click();
+    await expect(sub).toContainText("2020 counted as a season");
+    await expect(sub).toContainText(`${players} players`);
+    await expect.poll(async () => first.locator("svg").innerHTML()).not.toBe(svg0);
+    await expect(page.locator(".card", { hasText: "Development by reported signing bonus" }).locator(".sub")).toContainText("2020 counted");
+    await toggle.getByRole("button", { name: "Skip it" }).click();
+    await expect(sub).toContainText("2020 skipped");
   });
 
   test("player explorer supports search, sorting, filtering and pagination", async ({ page }) => {
@@ -170,6 +187,20 @@ test.describe("Scouting Planner", () => {
     await expect.poll(async () => card.locator("svg").innerHTML()).not.toBe(before);
     await page.getByRole("button", { name: "Reset to defaults" }).click();
     await expect(card.locator(".sub")).toHaveText(sub0);
+  });
+
+  test("the total prospect pool assumption rescales the scenario", async ({ page }) => {
+    await page.goto("./#/planner");
+    const card = page.locator(".card", { hasText: "scout-days by market" }).first();
+    const before = await card.locator("svg").innerHTML();
+    const slider = page.getByLabel("Total prospect pool, all markets (assumed)");
+    await slider.fill("4000");
+    await expect(page.locator(".control-row", { hasText: "Total prospect pool" }).locator("strong")).toHaveText("4,000");
+    // No per-market slider is pinned at its maximum: each slider's value matches the pool shown beside it.
+    const dr = page.getByLabel("Dominican Republic assumed prospect pool");
+    await expect(dr).toHaveValue(await page.locator(".pool-cell output").first().innerText());
+    await expect.poll(async () => card.locator("svg").innerHTML()).not.toBe(before);
+    await expect(page.locator(".robust")).toHaveText(/Stable|Moderately sensitive|Highly sensitive/);
   });
 
   test("strategy comparison, robustness and explanations render", async ({ page }) => {

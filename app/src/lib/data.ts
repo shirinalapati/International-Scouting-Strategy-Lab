@@ -30,6 +30,8 @@ export interface Meta {
     ranked_prospects_listed: number;
   }[];
   early_coverage: { debut_season: number; international_debutants: number; with_recorded_signing: number; capture_rate: number }[];
+  selection_mlb_ratio_range: [number, number];
+  capture_range_2016_on: [number, number];
   scope_audit: { rule: string; excluded: number; remaining: number }[];
   tracker_matching: Record<string, number>;
   threshold_matching: Record<string, number>;
@@ -91,18 +93,29 @@ export interface RateRow {
   suppressed?: boolean;
 }
 
+export type Convention = "playable" | "calendar";
+
+export interface FunnelRow extends RateRow {
+  milestone: string;
+  label: string;
+  horizon: number;
+  cohorts: string;
+  median_age_end: number;
+  share_spanning_2020: number;
+}
+
+export interface CohortRow extends RateRow {
+  period_open_year: number;
+  period_label: string;
+  median_age_end: number;
+  share_spanning_2020: number;
+}
+
 export interface OutcomesData {
-  funnel: Record<string, (RateRow & { milestone: string; label: string; horizon: number; cohorts: string })[]>;
-  by_cohort: Record<string, (RateRow & { period_open_year: number; period_label: string })[]>;
-  by_market: Record<string, (RateRow & { market: string })[]>;
-  tiers: (RateRow & { outcome: string; bonus_group: string; median_bonus: number | null; periods: string })[];
-  efficiency: { outcome: string; bonus_group: string; n: number; events: number; milestones_per_million: number; per_million_ci_low: number; per_million_ci_high: number; bonus_per_milestone: number }[];
-  playing_time: {
-    split: { pt_group: string; signings: number; mlb_players: number; playing_time: number; share_signings: number; share_playing_time: number }[];
-    top10pct_share: number;
-    mlb_players: number;
-    signings: number;
-  };
+  funnel: Record<Convention, Record<string, FunnelRow[]>>;
+  by_cohort: Record<Convention, Record<string, CohortRow[]>>;
+  by_market: Record<Convention, Record<string, (RateRow & { market: string })[]>>;
+  tiers: Record<Convention, (RateRow & { outcome: string; bonus_group: string; median_bonus: number | null; periods: string })[]>;
   examples: {
     mlbam_id: number;
     name: string;
