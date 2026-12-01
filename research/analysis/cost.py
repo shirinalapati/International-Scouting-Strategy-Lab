@@ -45,21 +45,26 @@ def add_tier(a: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def tier_outcomes(a: pd.DataFrame) -> pd.DataFrame:
+def tier_outcomes(a: pd.DataFrame, cal: bool = False) -> pd.DataFrame:
+    """Milestone rates by reported-bonus tier. Groups below the minimum size are flagged and not
+    shown separately in the application (same rule as every other comparison)."""
+    min_n = load_config()["analysis"]["min_group_size"]
+    sfx = "_cal" if cal else ""
     a = add_tier(a)
     rows = []
     order = [t[2] for t in TIERS] + [NOT_REPORTED]
     for key, w in OUTCOME_WINDOWS.items():
+        # Same players under both conventions (complete playable-season windows).
         e = a[a.period_open_year.isin(w["periods"]) & (a[f"eligible_{w['horizon']}"] == True)]  # noqa: E712
-        col = f"reached_{w['milestone']}_by_{w['horizon']}"
+        col = f"reached_{w['milestone']}_by_{w['horizon']}{sfx}"
         for g in order:
             d = e[e.bonus_group == g]
             k, n = float(d[col].sum()), int(d[col].notna().sum())
             lo, hi = wilson(k, n) if n else (np.nan, np.nan)
             rows.append({"outcome": key, "bonus_group": g, "events": int(k), "n": n,
-                         "rate": k / n if n else np.nan, "ci_low": lo, "ci_high": hi,
+                         "rate": k / n if n else np.nan, "ci_low": lo, "ci_high": hi, "suppressed": n < min_n,
                          "median_bonus": float(d.reported_bonus_usd.median()) if d.reported_bonus_usd.notna().any() else None,
-                         "periods": ", ".join(sorted(e.period_label.unique()))})
+                         "periods": ", ".join(sorted(e.period_label.unique())), "convention": "calendar" if cal else "playable"})
     return pd.DataFrame(rows)
 
 
@@ -92,38 +97,55 @@ def bonus_efficiency(a: pd.DataFrame, reps: int = 2000, seed: int = 0) -> pd.Dat
     return pd.DataFrame(rows)
 
 
-def mlb_concentration(a: pd.DataFrame) -> dict:
-    """How concentrated observed MLB playing time is, and who produced it (2015-16 to 2018-19)."""
-    e = a[a.period_open_year.isin(OUTCOME_WINDOWS["mlb_7"]["periods"])].copy()
-    e = add_tier(e)
-    mlb = e[e.mlb_playing_time > 0].sort_values("mlb_playing_time", ascending=False)
-    total = mlb.mlb_playing_time.sum()
-    shares = mlb.mlb_playing_time.cumsum() / total
-    top10 = int(np.ceil(len(mlb) * 0.10))
-    by_group = e.groupby(np.where(e.reported_bonus_usd.notna(), "Bonus reported", NOT_REPORTED)).agg(
-        signings=("mlbam_id", "size"), mlb_players=("highest_level", lambda x: int((x == 7).sum())),
-        playing_time=("mlb_playing_time", "sum"))
-    by_group["share_of_signings"] = by_group.signings / by_group.signings.sum()
-    by_group["share_of_mlb_players"] = by_group.mlb_players / by_group.mlb_players.sum()
-    by_group["share_of_playing_time"] = by_group.playing_time / by_group.playing_time.sum()
-    # Robustness: share of playing time from the not-reported group after removing its top 5 players.
-    nr = mlb[mlb.reported_bonus_usd.isna()]
-    rep = mlb[mlb.reported_bonus_usd.notna()]
-    loo = (nr.mlb_playing_time.sum() - nr.mlb_playing_time.head(5).sum()) / (
-        total - nr.mlb_playing_time.head(5).sum())
+def _share_split(d: pd.DataFrame, flag: pd.Series, pt_col: str, reps: int, seed: int) -> dict:
+    """Signings, MLB players and MLB playing time for a flagged group vs. the rest, with a bootstrap
+    interval for the flagged group's playing-time share and a remove-the-top-five check on BOTH groups."""
+    flag = flag.astype(bool).values
+    pt = d[pt_col].values.astype(float)
+    total = pt.sum()
+    share = pt[flag].sum() / total if total > 0 else np.nan
+    rng = np.random.default_rng(seed)
+    boots = []
+    for _ in range(reps):
+        i = rng.integers(0, len(d), len(d))
+        t = pt[i].sum()
+        boots.append(pt[i][flag[i]].sum() / t if t > 0 else np.nan)
+    lo, hi = np.nanpercentile(boots, [2.5, 97.5])
+
+    def without_top5(mask):
+        vals = np.sort(pt[mask])[::-1]
+        removed = vals[:5].sum()
+        rest_total = total - removed
+        grp = pt[flag].sum() - (removed if mask is flag else 0)
+        return grp / rest_total if rest_total > 0 else np.nan
+
     return {
-        "cohorts": "2015-16 to 2018-19",
-        "signings": int(len(e)),
-        "mlb_players": int(len(mlb)),
-        "total_playing_time": float(total),
-        "top10pct_players": top10,
-        "top10pct_share": float(shares.iloc[top10 - 1]) if top10 else None,
-        "top20_share": float(shares.iloc[min(19, len(shares) - 1)]),
-        "by_group": by_group.reset_index().rename(columns={"index": "group"}),
-        "not_reported_share_without_top5": float(loo),
-        "reported_top": rep.head(10)[["player_name", "reported_bonus_usd", "mlb_playing_time"]].to_dict("records"),
-        "not_reported_top": nr.head(10)[["player_name", "mlb_playing_time"]].to_dict("records"),
+        "signings": int(len(d)), "flagged_signings": int(flag.sum()), "flagged_share_signings": float(flag.mean()),
+        "mlb_players": int((pt > 0).sum()), "flagged_mlb_players": int((pt[flag] > 0).sum()),
+        "total_playing_time": float(total), "flagged_share_playing_time": float(share),
+        "flagged_share_ci_low": float(lo), "flagged_share_ci_high": float(hi),
+        "flagged_share_without_its_top5": float(without_top5(flag)),
+        "flagged_share_without_others_top5": float(without_top5(~flag)),
     }
+
+
+def playing_time_sources(a: pd.DataFrame, reps: int = 2000, seed: int = 0) -> dict:
+    """Who produced MLB playing time, with definitions held constant.
+
+    (1) Ranked Top 30/50 prospects vs. all other signings, classes 2015-16 to 2018-19 (ranking is
+        defined the same way every year), playing time inside each player's seven-season window.
+    (2) Reported bonus (ranked or on the $300K+ list) vs. no reported bonus, 2018-19 class only (the
+        only class with complete $300K+ lists and seven completed seasons).
+    Playing time = MLB plate appearances + batters faced, a proxy for contribution, not value.
+    """
+    out = {}
+    for cal in (False, True):
+        sfx = "_cal" if cal else ""
+        e = a[a.period_open_year.isin([2015, 2016, 2017, 2018]) & (a["eligible_7"] == True)]  # noqa: E712
+        out[f"ranked_2015_18{sfx}"] = _share_split(e, e.ranked_at_signing, f"mlb_pt_within_7{sfx}", reps, seed)
+        c = a[(a.period_open_year == 2018) & (a["eligible_7"] == True)]  # noqa: E712
+        out[f"reported_2018{sfx}"] = _share_split(c, c.reported_bonus_usd.notna(), f"mlb_pt_within_7{sfx}", reps, seed)
+    return out
 
 
 def nominal_vs_real(a: pd.DataFrame) -> pd.DataFrame:

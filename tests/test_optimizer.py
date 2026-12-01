@@ -96,6 +96,8 @@ def test_sensitivity_reports_moves(base):
     rows = sensitivity(base, 300, 4.0, 1.0)
     assert rows and all(r["days_moved"] >= 0 for r in rows)
     assert rows == sorted(rows, key=lambda r: -r["days_moved"])
+    # The overall pool size is always tested (it is usually the most influential assumption).
+    assert {"all prospect pools half as large", "all prospect pools twice as large"} <= {r["change"] for r in rows}
 
 
 def test_extreme_inputs_do_not_break():

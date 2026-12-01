@@ -100,12 +100,15 @@ def build_all(df, ranked, linked, threshold_linked, signings, outcomes) -> None:
         v.to_csv(PROCESSED / f"bonus_{k}.csv", index=False)
 
     # ---------------- Module B: development ----------------
-    funnels = {h: D.funnel(a, h) for h in (3, 5, 7)}
-    by_cohort = {"high_a_3": D.by_cohort(a, "high_a", 3), "aa_5": D.by_cohort(a, "aa", 5), "mlb_7": D.by_cohort(a, "mlb", 7)}
-    by_market = {k: D.by_group(a, "market", ms, h) for k, (ms, h) in
-                 {"high_a_3": ("high_a", 3), "aa_5": ("aa", 5), "mlb_7": ("mlb", 7)}.items()}
-    pooled_market = {k: D.partial_pooling(a, "market", ms, h) for k, (ms, h) in
-                     {"high_a_3": ("high_a", 3), "aa_5": ("aa", 5), "mlb_7": ("mlb", 7)}.items()}
+    windows = {"high_a_3": ("high_a", 3), "aa_5": ("aa", 5), "mlb_7": ("mlb", 7)}
+    # Two conventions for the cancelled 2020 season (playable = skipped, calendar = counted).
+    funnels_by_conv, cohort_by_conv, market_by_conv = {}, {}, {}
+    for conv, cal in (("playable", False), ("calendar", True)):
+        funnels_by_conv[conv] = {h: D.funnel(a, h, cal) for h in (3, 5, 7)}
+        cohort_by_conv[conv] = {k: D.by_cohort(a, ms, h, cal) for k, (ms, h) in windows.items()}
+        market_by_conv[conv] = {k: D.by_group(a, "market", ms, h, cal=cal) for k, (ms, h) in windows.items()}
+    funnels, by_cohort, by_market = funnels_by_conv["playable"], cohort_by_conv["playable"], market_by_conv["playable"]
+    pooled_market = {k: D.partial_pooling(a, "market", ms, h) for k, (ms, h) in windows.items()}
     by_age = D.by_group(a, "age_group", "aa", 5)
     by_pos = D.by_group(a, "position_group", "aa", 5)
     org_var = {"aa_5": D.org_variation(a, "aa", 5), "mlb_7": D.org_variation(a, "mlb", 7)}
@@ -114,12 +117,14 @@ def build_all(df, ranked, linked, threshold_linked, signings, outcomes) -> None:
     a_cif = a.assign(acq=np.select([a.ranked_at_signing, a.reported_bonus_usd.notna()],
                                    ["Ranked Top 30/50", "Reported $300K+ (unranked)"], "Bonus not reported"))
     cif_groups = pd.concat([D.cumulative_incidence(a_cif, "aa", "acq"), D.cumulative_incidence(a_cif, "mlb", "acq")])
-    for h, f in funnels.items():
-        f.to_csv(PROCESSED / f"funnel_{h}.csv", index=False)
-    for k, v in by_cohort.items():
-        v.to_csv(PROCESSED / f"by_cohort_{k}.csv", index=False)
-    for k, v in by_market.items():
-        v.to_csv(PROCESSED / f"by_market_{k}.csv", index=False)
+    for conv in funnels_by_conv:
+        tag = "" if conv == "playable" else "_calendar"
+        for h, f in funnels_by_conv[conv].items():
+            f.to_csv(PROCESSED / f"funnel_{h}{tag}.csv", index=False)
+        for k, v in cohort_by_conv[conv].items():
+            v.to_csv(PROCESSED / f"by_cohort_{k}{tag}.csv", index=False)
+        for k, v in market_by_conv[conv].items():
+            v.to_csv(PROCESSED / f"by_market_{k}{tag}.csv", index=False)
     for k, v in org_var.items():
         v.to_csv(PROCESSED / f"org_variation_{k}.csv", index=False)
     assoc.to_csv(PROCESSED / "association_model_aa5.csv", index=False)
@@ -136,26 +141,16 @@ def build_all(df, ranked, linked, threshold_linked, signings, outcomes) -> None:
                            "appeared_rate": float(appeared[col].mean()), "appeared_n": int(appeared[col].notna().sum())}
 
     # ---------------- Module C: cost ----------------
-    tiers = C.tier_outcomes(a)
+    tiers_by_conv = {"playable": C.tier_outcomes(a, False), "calendar": C.tier_outcomes(a, True)}
+    tiers = tiers_by_conv["playable"]
     eff = C.bonus_efficiency(a, reps=cfg["analysis"]["bootstrap_reps"], seed=cfg["project"]["random_seed"])
-    conc_mlb = C.mlb_concentration(a)
+    pt_sources = C.playing_time_sources(a, reps=cfg["analysis"]["bootstrap_reps"], seed=cfg["project"]["random_seed"])
     pool_adj = C.nominal_vs_real(a)
     tiers.to_csv(PROCESSED / "bonus_tier_outcomes.csv", index=False)
+    tiers_by_conv["calendar"].to_csv(PROCESSED / "bonus_tier_outcomes_calendar.csv", index=False)
     eff.to_csv(PROCESSED / "bonus_efficiency.csv", index=False)
     pool_adj.to_csv(PROCESSED / "bonus_tier_pool_adjusted_crosstab.csv")
-    # Split of the not-reported group (timing / Cuban birth) for the playing-time finding.
-    e = a[a.period_open_year.isin([2015, 2016, 2017, 2018])].copy()
-    e["pt_group"] = np.select(
-        [e.reported_bonus_usd.notna(), e.ranked_at_signing,
-         (e.days_from_period_open <= 30) & (e.birth_country != "Cuba")],
-        ["Bonus reported", "Ranked, bonus not reported", "No reported bonus: signed in first 30 days, not Cuban-born"],
-        "No reported bonus: signed later or Cuban-born")
-    pt_split = e.groupby("pt_group").agg(signings=("mlbam_id", "size"),
-                                         mlb_players=("highest_level", lambda x: int((x == 7).sum())),
-                                         playing_time=("mlb_playing_time", "sum")).reset_index()
-    pt_split["share_signings"] = pt_split.signings / pt_split.signings.sum()
-    pt_split["share_playing_time"] = pt_split.playing_time / pt_split.playing_time.sum()
-    pt_split.to_csv(PROCESSED / "mlb_playing_time_split.csv", index=False)
+    pd.DataFrame(pt_sources).T.to_csv(PROCESSED / "mlb_playing_time_sources.csv")
 
     # Pool-adjusted tier sensitivity for AA within 5 seasons.
     pools = pd.read_csv(ROOT / "config" / "bonus_pools.csv").groupby("period_open_year").initial_pool_usd.mean()
@@ -193,6 +188,19 @@ def build_all(df, ranked, linked, threshold_linked, signings, outcomes) -> None:
     sens = sensitivity(ms, B, r, beta)
     pd.DataFrame(strat_rows).to_csv(PROCESSED / "planner_default_strategies.csv", index=False)
     pd.DataFrame(sens).to_csv(PROCESSED / "planner_default_sensitivity.csv", index=False)
+    # How the optimized plan changes with the overall pool size (the most influential assumption).
+    from dataclasses import replace as _replace
+
+    scale_rows = []
+    for factor in (0.5, 1.0, 2.0, 4.0):
+        scaled = [_replace(m, pool=m.pool * factor) for m in ms]
+        st_s = strategies(scaled, B, r, beta)
+        ov = total_value(scaled, st_s["Optimized Scenario"].days, r, beta)
+        scale_rows.append({"pool_scale": factor, "pool_total": sum(m.pool for m in scaled),
+                           "optimized_days": st_s["Optimized Scenario"].days,
+                           "equal_relative_value": total_value(scaled, st_s["Equal Allocation"].days, r, beta) / ov,
+                           "balanced_relative_value": total_value(scaled, st_s["Balanced Strategy"].days, r, beta) / ov})
+    pd.DataFrame(scale_rows).to_csv(PROCESSED / "planner_pool_scale.csv", index=False)
 
     # Historical context per planner market (displayed next to assumptions; never used automatically).
     ctx = []
@@ -212,9 +220,20 @@ def build_all(df, ranked, linked, threshold_linked, signings, outcomes) -> None:
             row["top3_org_share"] = float(conc_row.top3_org_share)
         ctx.append(row)
 
+    # Summary ranges quoted in text (computed, never typed by hand).
+    sel_ratios = []
+    for s in range(2011, 2016):
+        rec = sel[(sel.debut_season == s) & sel.recorded]
+        unrec = sel[(sel.debut_season == s) & ~sel.recorded]
+        if len(rec) and len(unrec) and float(unrec.reached_mlb.iloc[0]) > 0:
+            sel_ratios.append(float(rec.reached_mlb.iloc[0]) / float(unrec.reached_mlb.iloc[0]))
+    late_cap = cap[cap.debut_season >= 2016].capture_rate
+
     # ---------------- examples & findings ----------------
     examples = build_examples(df)
     numbers = {
+        "selection_mlb_ratio_range": [min(sel_ratios), max(sel_ratios)],
+        "capture_range_2016_on": [float(late_cap.min()), float(late_cap.max())],
         "generated": date.today().isoformat(),
         "outcome_cutoff": cfg["scope"]["outcome_cutoff_date"],
         "transactions_through": cfg["acquisition"]["transactions_end"],
@@ -249,7 +268,9 @@ def build_all(df, ranked, linked, threshold_linked, signings, outcomes) -> None:
         "bonus_by_market": bonus["by_market"].to_dict("records"),
         "pool_share": bonus["pool_share"].to_dict("records"),
         "funnels": {str(h): f.to_dict("records") for h, f in funnels.items()},
+        "funnels_calendar": {str(h): f.to_dict("records") for h, f in funnels_by_conv["calendar"].items()},
         "by_cohort": {k: v.to_dict("records") for k, v in by_cohort.items()},
+        "by_cohort_calendar": {k: v.to_dict("records") for k, v in cohort_by_conv["calendar"].items()},
         "by_market": {k: v.to_dict("records") for k, v in by_market.items()},
         "pooled_market": {k: v.to_dict("records") for k, v in pooled_market.items()},
         "by_age_aa5": by_age.to_dict("records"),
@@ -258,16 +279,17 @@ def build_all(df, ranked, linked, threshold_linked, signings, outcomes) -> None:
         "association_aa5": assoc.to_dict("records"),
         "sensitivity_never_appeared": sens_never,
         "tiers": tiers.to_dict("records"),
+        "tiers_calendar": tiers_by_conv["calendar"].to_dict("records"),
         "tiers_pool_adjusted_aa5": tier_adj.to_dict("records"),
         "efficiency": eff.to_dict("records"),
-        "mlb_concentration": {k: (v.to_dict("records") if isinstance(v, pd.DataFrame) else v) for k, v in conc_mlb.items()},
-        "playing_time_split": pt_split.to_dict("records"),
+        "playing_time": pt_sources,
         "models": model_summary.to_dict("records"),
         "model_folds": {k: v["folds"].to_dict("records") for k, v in models.items()},
         "model_market_delta": {k: v["market_brier_delta"] for k, v in models.items()},
         "model_calibration": {k: v["calibration"].to_dict("records") for k, v in models.items()},
         "planner_default": {"markets": [m.__dict__ for m in ms], "budget": B, "r": r, "beta": beta,
-                            "strategies": strat_rows, "monte_carlo": mc, "sensitivity": sens[:10], "context": ctx},
+                            "strategies": strat_rows, "monte_carlo": mc, "sensitivity": sens[:10], "context": ctx,
+                            "pool_scale": scale_rows},
         "examples": examples,
     }
     findings = build_findings(numbers)
@@ -295,6 +317,8 @@ def build_all(df, ranked, linked, threshold_linked, signings, outcomes) -> None:
         "coverage": cov[["period_label", "recorded_signings", "debut_capture_rate", "coverage_class",
                          "disclosed_bonuses", "ranked_prospects_listed"]].to_dict("records"),
         "early_coverage": cap[cap.debut_season <= 2015].to_dict("records"),
+        "selection_mlb_ratio_range": numbers["selection_mlb_ratio_range"],
+        "capture_range_2016_on": numbers["capture_range_2016_on"],
         "scope_audit": numbers["scope_audit"],
         "tracker_matching": numbers["tracker_matching"],
         "threshold_matching": numbers["threshold_matching"],
@@ -322,9 +346,9 @@ def build_all(df, ranked, linked, threshold_linked, signings, outcomes) -> None:
         "markets": markets_order, "orgs": org_abbr, "orgNames": {ORGS[o][1]: ORGS[o][0] for o in orgs_order},
         "positions": pos_order, "rows": rows, "countries": countries, "pools": pools_by_year,
         "rowColumns": ["year", "market", "org", "position", "days", "bonus", "ranked", "thresholdPeriod", "country"],
-        "concentration": conc[["market", "signings", "organizations", "top3_org_share", "org_hhi",
-                               "hhi_random_benchmark", "share_2015_17", "share_2024_26", "median_signing_age",
-                               "pitcher_share"]].to_dict("records"),
+        "concentration": conc[["market", "signings", "organizations", "top3_org_share", "top3_random_benchmark",
+                               "org_hhi", "hhi_random_benchmark", "share_2015_17", "share_2024_26",
+                               "median_signing_age", "pitcher_share"]].to_dict("records"),
         "timing": {"by_group": timing["by_group"].to_dict("records"), "curve": timing["curve"].to_dict("records"),
                    "by_period": timing["by_period"].to_dict("records")},
         "bonus": {"by_period_all": bonus["by_period_all"].to_dict("records"),
@@ -333,13 +357,11 @@ def build_all(df, ranked, linked, threshold_linked, signings, outcomes) -> None:
         "findings": [f for f in findings if f["page"] == "market"],
     }
     outcomes_json = {
-        "funnel": {str(h): f.to_dict("records") for h, f in funnels.items()},
-        "by_cohort": {k: v.to_dict("records") for k, v in by_cohort.items()},
-        "by_market": {k: v.to_dict("records") for k, v in by_market.items()},
-        "tiers": tiers.to_dict("records"), "efficiency": eff.to_dict("records"),
-        "playing_time": {"split": pt_split.to_dict("records"),
-                         "top10pct_share": conc_mlb["top10pct_share"], "mlb_players": conc_mlb["mlb_players"],
-                         "signings": conc_mlb["signings"]},
+        "funnel": {conv: {str(h): f.to_dict("records") for h, f in fs.items()} for conv, fs in funnels_by_conv.items()},
+        "by_cohort": {conv: {k: v.to_dict("records") for k, v in cs.items()} for conv, cs in cohort_by_conv.items()},
+        "by_market": {conv: {k: v.to_dict("records") for k, v in mk.items()} for conv, mk in market_by_conv.items()},
+        "tiers": {conv: t.to_dict("records") for conv, t in tiers_by_conv.items()},
+        "playing_time": pt_sources,
         "cif": cif_groups.to_dict("records"),
         "examples": examples,
         "findings": [f for f in findings if f["page"] == "outcomes"],

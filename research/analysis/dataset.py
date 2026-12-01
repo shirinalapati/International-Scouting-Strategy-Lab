@@ -25,9 +25,12 @@ def assemble(signings: pd.DataFrame, outcomes: pd.DataFrame) -> pd.DataFrame:
     labels = cfg["bonus"]["tier_labels"]
     df["bonus_tier"] = pd.cut(df.reported_bonus_usd, edges, labels=labels, right=False).astype(object)
     df.loc[df.reported_bonus_usd.isna(), "bonus_tier"] = None
-    df["acquisition_group"] = np.where(
-        df.reported_bonus_usd.notna(), "Ranked, bonus reported",
-        np.where(df.ranked_at_signing, "Ranked, bonus not reported", "Not ranked (bonus not public)"),
+    # Prominence group from ranking status first, then bonus disclosure. Unranked signings with a
+    # reported $300K+ bonus are their own group (they are not ranked prospects).
+    df["acquisition_group"] = np.select(
+        [df.ranked_at_signing.fillna(False).astype(bool), df.reported_bonus_usd.notna()],
+        ["Ranked Top 30/50", "Reported $300K+ (unranked)"],
+        default="No reported bonus",
     )
     # Analyses exclude the few records whose player already had affiliated statistics before the
     # recorded signing (a sign the record is not a first signing).

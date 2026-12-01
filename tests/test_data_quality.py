@@ -131,3 +131,25 @@ def test_analysis_window_matches_sustained_coverage(numbers):
     comprehensive = [r["period_open_year"] for r in cov if r["coverage_class"].startswith("Relatively")]
     assert min(comprehensive) == FIRST_COMPREHENSIVE_PERIOD
     assert comprehensive == sorted(r["period_open_year"] for r in cov if r["period_open_year"] >= FIRST_COMPREHENSIVE_PERIOD)
+
+
+def test_both_2020_conventions_use_the_same_players(numbers):
+    for h in ("3", "5", "7"):
+        play = {r["milestone"]: r for r in numbers["funnels"][h]}
+        cal = {r["milestone"]: r for r in numbers["funnels_calendar"][h]}
+        assert all(play[m]["n"] == cal[m]["n"] for m in play)
+        # Counting 2020 as a season can only shorten windows, so rates cannot rise.
+        assert all(cal[m]["rate"] <= play[m]["rate"] + 1e-12 for m in play)
+
+
+def test_prominence_groups_are_not_mislabeled(df):
+    ranked = df[df.acquisition_group == "Ranked Top 30/50"]
+    assert ranked.ranked_at_signing.all()
+    unranked_reported = df[df.acquisition_group == "Reported $300K+ (unranked)"]
+    assert (~unranked_reported.ranked_at_signing.astype(bool)).all() and unranked_reported.reported_bonus_usd.notna().all()
+
+
+def test_playing_time_measured_inside_fixed_window(df):
+    e = df[(df.period_open_year.between(2015, 2018)) & (df.eligible_7 == True)]  # noqa: E712
+    assert (e.mlb_pt_within_7 <= e.mlb_playing_time + 1e-9).all()
+    assert (e.mlb_pt_within_7_cal <= e.mlb_pt_within_7 + 1e-9).all()

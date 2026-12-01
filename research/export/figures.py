@@ -146,16 +146,21 @@ def make_figures(n: dict, a: pd.DataFrame) -> None:
     # 7. Cohort trend
     c5 = pd.DataFrame(n["by_cohort"]["aa_5"])
     c7 = pd.DataFrame(n["by_cohort"]["mlb_7"])
-    fig, axes = plt.subplots(1, 2, figsize=(7.5, 3.0), sharey=False)
-    for ax, c, title in ((axes[0], c5, "Double-A within 5 seasons"), (axes[1], c7, "MLB within 7 seasons")):
+    c5c = pd.DataFrame(n["by_cohort_calendar"]["aa_5"]).set_index("period_label")
+    c7c = pd.DataFrame(n["by_cohort_calendar"]["mlb_7"]).set_index("period_label")
+    fig, axes = plt.subplots(1, 2, figsize=(7.5, 3.2), sharey=False)
+    for ax, c, cc, title in ((axes[0], c5, c5c, "Double-A within 5 seasons"), (axes[1], c7, c7c, "MLB within 7 seasons")):
         xx = np.arange(len(c))
         ax.errorbar(xx, c.rate, yerr=[c.rate - c.ci_low, c.ci_high - c.rate], fmt="o", color=ACCENT, ecolor=AXIS,
-                    elinewidth=1.5, ms=6, mec="white", mew=1.5)
+                    elinewidth=1.5, ms=6, mec="white", mew=1.5, label="2020 skipped")
+        alt = [cc.loc[p, "rate"] if p in cc.index and cc.loc[p, "share_spanning_2020"] > 0.5 else np.nan for p in c.period_label]
+        ax.plot(xx, alt, "o", mfc="white", mec=INK2, mew=1.5, ms=6, label="2020 counted")
         ax.set_xticks(xx, c.period_label, rotation=45, ha="right")
         ax.set_ylim(0, max(c.ci_high) * 1.25)
         _pct_axis(ax)
         ax.set_title(title, fontsize=10)
-    fig.suptitle("Development rates by signing class (95% intervals)", x=0.01, ha="left", fontsize=11.5, fontweight="bold")
+    axes[0].legend(fontsize=8, loc="lower left")
+    fig.suptitle("Development rates by signing class (95% intervals), both ways of counting 2020", x=0.01, ha="left", fontsize=11.5, fontweight="bold")
     fig.tight_layout()
     _save(fig, "fig07_cohorts")
 

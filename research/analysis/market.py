@@ -50,30 +50,38 @@ def market_summary(a: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows).sort_values("signings", ascending=False)
 
 
-def hhi_null_benchmark(n_signings: int, n_orgs: int = 30, reps: int = 2000, seed: int = 0) -> float:
-    """Expected org HHI if n signings were spread at random across 30 organizations.
+def null_benchmarks(n_signings: int, n_orgs: int = 30, reps: int = 2000, seed: int = 0) -> tuple[float, float]:
+    """Expected org HHI and top-three share if n signings were spread at random across 30 clubs.
 
-    Small markets show high concentration mechanically; comparing against this benchmark
-    separates genuine concentration from small-sample concentration.
+    Small markets look concentrated mechanically; comparing against these benchmarks separates
+    genuine concentration from small-sample concentration.
     """
     rng = np.random.default_rng(seed)
-    vals = []
+    hh, top3 = [], []
     for _ in range(reps):
         counts = np.bincount(rng.integers(0, n_orgs, n_signings), minlength=n_orgs)
-        vals.append(hhi(counts))
-    return float(np.mean(vals))
+        hh.append(hhi(counts))
+        top3.append(np.sort(counts)[-3:].sum() / max(n_signings, 1))
+    return float(np.mean(hh)), float(np.mean(top3))
 
 
 def concentration_table(a: pd.DataFrame) -> pd.DataFrame:
     s = market_summary(a)
-    s["hhi_random_benchmark"] = [hhi_null_benchmark(int(n)) for n in s.signings]
+    bench = [null_benchmarks(int(n)) for n in s.signings]
+    s["hhi_random_benchmark"] = [b[0] for b in bench]
+    s["top3_random_benchmark"] = [b[1] for b in bench]
     s["hhi_excess"] = s.org_hhi - s.hhi_random_benchmark
+    s["top3_excess"] = s.top3_org_share - s.top3_random_benchmark
     return s
 
 
 def timing_summary(a: pd.DataFrame) -> dict:
     """Signing-date timing. Transaction dates record when a signing was completed, not when a
-    player was first evaluated or when any private agreement may have been reached."""
+    player was first evaluated or when any private agreement may have been reached.
+
+    Group comparisons use only periods with complete $300K+ lists (2018-19 onward) so that
+    "no reported bonus" means the same thing in every compared period.
+    """
     t = a.copy()
     t["group"] = np.select(
         [t.ranked_at_signing, t.reported_bonus_usd.notna()],
@@ -86,6 +94,7 @@ def timing_summary(a: pd.DataFrame) -> dict:
              first_30_days_share=("days_from_period_open", lambda d: (d <= 30).mean()))
         .reset_index()
     )
+    t = t[t.threshold_list_period]
     by_group = (
         t.groupby("group")
         .agg(signings=("mlbam_id", "size"), opening_day_share=("opening_day", "mean"),

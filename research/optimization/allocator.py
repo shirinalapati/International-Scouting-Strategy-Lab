@@ -1,7 +1,13 @@
 """Module E: scouting resource allocation under explicit, hypothetical assumptions.
 
-Model (all inputs are user assumptions; none is estimated from public data)
----------------------------------------------------------------------------
+Model (all inputs are assumptions the user can change; the default pool sizes and uncertainty
+levels are derived from public signing records as documented in scenarios.py, which describe
+where clubs have signed players, not where talent is; every other default is hypothetical)
+-----------------------------------------------------------------------------------------------
+The objective counts unseen prospects that get evaluated (weighted by a learning value). It does
+not model talent yield, price, signability or timing. The answer depends on the overall size of
+the pools relative to scouting capacity (budget x r), which robustness checks vary explicitly.
+
 Market m has an assumed pool of N_m evaluation-worthy prospects. The organization already sees a
 share f_m of that pool ("existing coverage"). Each scout-day evaluates r prospects drawn at random
 from the pool, so after x additional scout-days the expected share of the *still unseen* part
@@ -35,6 +41,8 @@ import numpy as np
 COVERAGE_LEVELS = {"Limited": 0.2, "Moderate": 0.5, "Extensive": 0.8}
 UNCERTAINTY_LEVELS = {"Low": 0.0, "Medium": 0.5, "High": 1.0}
 UNCERTAINTY_SIGMA = {"Low": 0.15, "Medium": 0.35, "High": 0.60}
+# Uncertainty about the overall size of the pools relative to scouting capacity (common factor).
+POOL_SCALE_SIGMA = 0.5
 
 
 @dataclass(frozen=True)
@@ -247,7 +255,10 @@ def monte_carlo(markets: list[Market], budget: float, r: float, beta: float, dra
     opt_days, dist, strat_vals, regrets = [], [], {k: [] for k in base}, {k: [] for k in base}
     for _ in range(draws):
         rr = r * float(np.exp(rng.normal(0, 0.20)))
-        pm = perturb(markets, rng)
+        # The overall size of the prospect pools relative to scouting capacity is itself uncertain
+        # and strongly affects the answer, so every draw also rescales all pools together.
+        common = float(np.exp(rng.normal(0, POOL_SCALE_SIGMA)))
+        pm = [replace(m, pool=m.pool * common) for m in perturb(markets, rng)]
         best = optimize_fast(pm, budget, rr, beta)
         bd = np.array(best.days, float)
         opt_days.append(bd)
@@ -282,6 +293,12 @@ def sensitivity(markets: list[Market], budget: float, r: float, beta: float) -> 
     base = np.array(optimize_fast(markets, budget, r, beta).days)
     cov_levels, unc_levels = list(COVERAGE_LEVELS), list(UNCERTAINTY_LEVELS)
     rows = []
+    # Global scale: every market's pool half as large / twice as large.
+    for label, factor in (("all prospect pools half as large", 0.5), ("all prospect pools twice as large", 2.0)):
+        alt = [replace(m, pool=m.pool * factor) for m in markets]
+        new = np.array(optimize_fast(alt, budget, r, beta).days)
+        rows.append({"market": "All markets", "change": label, "days_moved": int(np.abs(new - base).sum() // 2),
+                     "own_change": 0})
     for i, m in enumerate(markets):
         variants = {
             "prospect pool -25%": replace(m, pool=m.pool * 0.75),

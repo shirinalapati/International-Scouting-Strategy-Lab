@@ -1,8 +1,10 @@
 market,change,days_moved,own_change
 Dominican Republic,coverage moderate,54,61
+All markets,all prospect pools twice as large,53,0
 Venezuela,coverage extensive,53,-47
 Venezuela,coverage limited,29,26
 Venezuela,uncertainty medium,29,26
+All markets,all prospect pools half as large,25,0
 Dominican Republic,uncertainty medium,23,26
 Venezuela,prospect pool +33%,21,19
 Venezuela,prospect pool -25%,19,-17

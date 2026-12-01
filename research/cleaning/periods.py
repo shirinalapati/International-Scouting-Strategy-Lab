@@ -56,19 +56,31 @@ def cancelled_seasons() -> set[int]:
     return set(load_config()["outcomes"]["cancelled_seasons"])
 
 
-def first_playable_season(d: date) -> int:
-    """First affiliated season a player signed on ``d`` could realistically play in.
+def first_calendar_season(d: date) -> int:
+    """First season after signing, counting calendar seasons (a cancelled season still counts).
 
-    July-era signings made from July onward debut the following year (the Dominican Summer
+    July-era signings made from July onward start the following year (the Dominican Summer
     League season is already half over on July 2). Signings made from September onward also
-    roll to the next year because the summer leagues have finished. Cancelled seasons are skipped.
+    roll to the next year because the summer leagues have finished.
     """
     if signing_period(d).era == "July 2" and d >= date(d.year, 7, 2):
-        season = d.year + 1
-    elif d.month >= 9:
-        season = d.year + 1
-    else:
-        season = d.year
+        return d.year + 1
+    if d.month >= 9:
+        return d.year + 1
+    return d.year
+
+
+def first_playable_season(d: date) -> int:
+    """First affiliated season a player could actually play in (cancelled seasons skipped).
+
+    Two conventions are reported for follow-up windows that span 2020:
+    * playable seasons (primary): 2020 is skipped, so every player gets the same number of
+      seasons with games, but players whose window spans 2020 are a year older at its end;
+    * calendar seasons (alternative): 2020 counts, so ages match but those players had one
+      fewer season with games.
+    Neither is neutral; results that depend on the choice are reported under both.
+    """
+    season = first_calendar_season(d)
     while season in cancelled_seasons():
         season += 1
     return season

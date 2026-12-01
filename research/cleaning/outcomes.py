@@ -30,7 +30,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from research.cleaning.periods import nth_playable_season, playable_seasons_between
+from research.cleaning.periods import first_calendar_season, nth_playable_season, playable_seasons_between
 from research.common.config import INTERIM, PROCESSED, load_config
 from research.common.teams import ORGS
 
@@ -140,13 +140,29 @@ def build_outcomes(signings: pd.DataFrame) -> pd.DataFrame:
 
     out["pathway_status"] = out.apply(status, axis=1)
     out["followup_seasons"] = [playable_seasons_between(int(f), last_season) for f in out.first_playable_season]
+    birth = pd.to_datetime(signings.set_index("mlbam_id").birth_date.reindex(out.mlbam_id).values, errors="coerce")
+    first_cal = np.array([first_calendar_season(pd.Timestamp(d).date()) for d in out.signing_date])
+    # MLB playing time by season, for fixed-window totals.
+    mlb_pt = mlb_only.assign(pt=mlb_only.plate_appearances.fillna(0) + mlb_only.batters_faced.fillna(0))
+    mlb_pt = mlb_pt.groupby(["person_id", "season"]).pt.sum().reset_index()
     for h in cfg["outcomes"]["supplementary_horizons"]:
-        hs = np.array([nth_playable_season(int(f), h) for f in out.first_playable_season])
-        out[f"horizon_{h}_season"] = hs
-        out[f"eligible_{h}"] = hs <= last_season
-        for name in MILESTONES:
-            reached = out[f"first_season_{name}"].notna() & (out[f"first_season_{name}"] <= hs)
-            out[f"reached_{name}_by_{h}"] = np.where(out[f"eligible_{h}"], reached, np.nan)
+        # Primary convention: playable seasons (2020 skipped). Alternative: calendar seasons
+        # (2020 counted). Both are kept because results spanning 2020 depend on the choice.
+        for suffix, hs in (
+            ("", np.array([nth_playable_season(int(f), h) for f in out.first_playable_season])),
+            ("_cal", first_cal + h - 1),
+        ):
+            out[f"horizon_{h}{suffix}_season"] = hs
+            out[f"eligible_{h}{suffix}"] = hs <= last_season
+            out[f"age_end_{h}{suffix}"] = (pd.to_datetime([f"{int(x)}-07-01" for x in hs]) - birth).days / 365.2425
+            for name in MILESTONES:
+                reached = out[f"first_season_{name}"].notna() & (out[f"first_season_{name}"] <= hs)
+                out[f"reached_{name}_by_{h}{suffix}"] = np.where(out[f"eligible_{h}{suffix}"], reached, np.nan)
+    # MLB playing time within the seven-season window (fixed window for every class).
+    win7 = out[["mlbam_id", "horizon_7_season", "horizon_7_cal_season"]]
+    m = mlb_pt.merge(win7, left_on="person_id", right_on="mlbam_id")
+    out["mlb_pt_within_7"] = out.mlbam_id.map(m[m.season <= m.horizon_7_season].groupby("mlbam_id").pt.sum()).fillna(0)
+    out["mlb_pt_within_7_cal"] = out.mlbam_id.map(m[m.season <= m.horizon_7_cal_season].groupby("mlbam_id").pt.sum()).fillna(0)
 
     # Event-time representation (playable seasons) for cumulative-incidence estimates.
     def k_of(season, first):
