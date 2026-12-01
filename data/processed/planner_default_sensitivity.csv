@@ -1,0 +1,35 @@
+market,change,days_moved,own_change
+Dominican Republic,coverage moderate,54,61
+Venezuela,coverage extensive,53,-47
+Venezuela,coverage limited,29,26
+Venezuela,uncertainty medium,29,26
+Dominican Republic,uncertainty medium,23,26
+Venezuela,prospect pool +33%,21,19
+Venezuela,prospect pool -25%,19,-17
+Dominican Republic,prospect pool -25%,11,-13
+Dominican Republic,prospect pool +33%,11,12
+Mexico,coverage extensive,10,-11
+Mexico,prospect pool -25%,6,-6
+Mexico,prospect pool +33%,6,6
+Mexico,coverage limited,6,4
+Mexico,uncertainty low,6,-6
+Colombia,prospect pool +33%,4,4
+Panama,prospect pool +33%,4,4
+Other Caribbean,prospect pool +33%,4,3
+Other Caribbean,uncertainty high,4,1
+Asia-Pacific,prospect pool -25%,4,-1
+Asia-Pacific,prospect pool +33%,4,2
+Asia-Pacific,coverage moderate,4,-1
+Asia-Pacific,uncertainty medium,4,-1
+Mexico,uncertainty high,3,3
+Colombia,prospect pool -25%,3,-3
+Colombia,coverage moderate,3,-2
+Colombia,uncertainty low,3,-2
+Panama,prospect pool -25%,3,-3
+Panama,coverage moderate,3,-2
+Panama,uncertainty low,3,-2
+Other Caribbean,prospect pool -25%,3,-2
+Other Caribbean,coverage moderate,3,-2
+Other Caribbean,uncertainty low,3,-2
+Colombia,uncertainty high,1,1
+Panama,uncertainty high,1,1

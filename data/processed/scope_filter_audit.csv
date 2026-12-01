@@ -1,0 +1,8 @@
+rule,excluded,remaining
+first non-major-league SFA with an affiliated club (all birthplaces),0,23163
+signed on or after 2010-07-02,266,22897
+biography available with birth country,89,22808
+born outside draft jurisdictions (or born in one and signed undrafted before 17.5),7820,14988
+never drafted,154,14834
+signing is the first recorded transaction,996,13838
+signing age 15.5-22.99,339,13499
