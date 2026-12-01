@@ -41,6 +41,11 @@ function niceTicks(max: number, count = 4): number[] {
   return scaleLinear().domain([0, max]).nice(count).ticks(count);
 }
 
+/** Fewer axis ticks on narrow plots so labels never collide (~70px per tick label). */
+function tickCount(plotWidth: number): number {
+  return Math.max(2, Math.min(5, Math.floor(plotWidth / 70)));
+}
+
 export interface BarRow {
   key: string;
   label: string;
@@ -72,7 +77,7 @@ export function HBars(props: {
   const axisH = props.axisLabel ? 38 : 24;
   const h = props.rows.length * rowH + top + axisH;
   const dataMax = Math.max(props.max ?? 0, ...props.rows.map((r) => Math.max(r.hi ?? r.value, r.value)), 1e-9);
-  const ticks = niceTicks(dataMax);
+  const ticks = niceTicks(dataMax, tickCount(width - valueW - labelW));
   const x = scaleLinear().domain([0, ticks[ticks.length - 1]]).range([labelW, Math.max(width - valueW, labelW + 40)]);
   return (
     <div className="chart" ref={ref} onPointerLeave={() => setTip(null)}>
@@ -154,11 +159,11 @@ export function DotIntervals(props: { rows: DotRow[]; tickFormat: (v: number) =>
   const rowH = 30;
   const longest = Math.max(...props.rows.map((r) => r.label.length), 4);
   const labelW = Math.min(Math.max(longest * 6.6 + 10, 70), width < 480 ? 130 : 220);
-  const valueW = 92;
+  const valueW = Math.min(Math.max(...props.rows.map((r) => r.display.length), 3) * 7 + 14, 130);
   const top = 4;
   const axisH = props.axisLabel ? 38 : 24;
   const h = props.rows.length * rowH + top + axisH;
-  const ticks = niceTicks(Math.max(props.max ?? 0, ...props.rows.map((r) => r.hi), 1e-9));
+  const ticks = niceTicks(Math.max(props.max ?? 0, ...props.rows.map((r) => r.hi), 1e-9), tickCount(width - valueW - labelW));
   const x = scaleLinear().domain([0, ticks[ticks.length - 1]]).range([labelW, Math.max(width - valueW, labelW + 40)]);
   return (
     <div className="chart" ref={ref} onPointerLeave={() => setTip(null)}>

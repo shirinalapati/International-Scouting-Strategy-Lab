@@ -59,8 +59,15 @@ export default function Methodology({ meta }: { meta: Meta }) {
       </p>
       <DataTable
         spec={{
-          columns: ["Signing period", "Recorded signings", "Debut-class capture", "Coverage class", "Ranked prospects", "Reported bonuses"],
-          rows: meta.coverage.map((c) => [c.period_label, int(c.recorded_signings), c.debut_capture_rate === null ? "–" : pct(c.debut_capture_rate, 1), c.coverage_class, int(c.ranked_prospects_listed), int(c.disclosed_bonuses)]),
+          columns: ["Signing period", "Recorded signings", "Debut-class capture", "Coverage", "Ranked prospects", "Ranked bonuses reported"],
+          rows: meta.coverage.map((c) => [
+            c.period_label,
+            int(c.recorded_signings),
+            c.debut_capture_rate === null ? "–" : pct(c.debut_capture_rate, 1),
+            c.coverage_class.startsWith("Relatively") ? "Comprehensive" : "Partial",
+            int(c.ranked_prospects_listed),
+            int(c.disclosed_bonuses),
+          ]),
           numeric: [1, 2, 4, 5],
         }}
       />
