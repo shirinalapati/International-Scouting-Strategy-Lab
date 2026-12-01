@@ -67,6 +67,6 @@ Each record keeps its source URL and retrieval timestamp in the interim tables.
 
 ## Coverage classes
 
-- **Relatively comprehensive within scope:** signing periods whose matching debut class has at least 85% of internationally born, undrafted debutants with a recorded signing (2015-16 onward; 98-99% from the 2016 debut class).
+- **Relatively comprehensive within scope:** signing periods whose matching debut class, and every later debut class, has at least 85% of internationally born, undrafted debutants with a recorded signing (2015-16 onward; 98-99% from the 2016 debut class). The 2011-12 class cleared 85% on its own but later classes fell back, so it is classed as partial.
 - **Partial signing coverage:** 2010-11 to 2014-15 (excluded from analysis; records skew toward eventual major leaguers).
 - **Ranked-prospect coverage / bonus-disclosed subset:** reported bonuses exist for ranked prospects (2014-2026) and other reported $300K+ signings (2018-19 onward), roughly 10-15% of signings in recent periods.

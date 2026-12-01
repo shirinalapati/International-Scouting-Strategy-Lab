@@ -121,3 +121,13 @@ def test_stratified_sample_spot_check(df):
     assert np.isnan(edlc.reported_bonus_usd) and edlc.highest_level == 7
     lesser = df[(df.highest_level <= 2) & (df.period_open_year == 2016)]
     assert len(lesser) > 300, "lesser-known players are present, not only prospects of note"
+
+
+def test_analysis_window_matches_sustained_coverage(numbers):
+    """The analysis window must start at the first period from which coverage stays comprehensive."""
+    from research.analysis.dataset import FIRST_COMPREHENSIVE_PERIOD
+
+    cov = numbers["coverage_by_period"]
+    comprehensive = [r["period_open_year"] for r in cov if r["coverage_class"].startswith("Relatively")]
+    assert min(comprehensive) == FIRST_COMPREHENSIVE_PERIOD
+    assert comprehensive == sorted(r["period_open_year"] for r in cov if r["period_open_year"] >= FIRST_COMPREHENSIVE_PERIOD)

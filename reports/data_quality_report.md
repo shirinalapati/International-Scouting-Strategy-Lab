@@ -43,7 +43,7 @@ Selection in early years: debutants with a recorded signing reached MLB two to n
 | Signing period | Recorded signings | Debut-class capture | Coverage class | Ranked prospects listed | Ranked bonuses reported |
 |---|---|---|---|---|---|
 | 2010-11 | 416 | 51.2% | Partial signing coverage | 0 | 0 |
-| 2011-12 | 701 | 92.4% | Relatively comprehensive within scope | 0 | 0 |
+| 2011-12 | 701 | 92.4% | Partial signing coverage | 0 | 0 |
 | 2012-13 | 348 | 45.8% | Partial signing coverage | 19 | 0 |
 | 2013-14 | 672 | 79.9% | Partial signing coverage | 30 | 0 |
 | 2014-15 | 545 | 68.5% | Partial signing coverage | 30 | 25 |

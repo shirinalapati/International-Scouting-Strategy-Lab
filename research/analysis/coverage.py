@@ -8,8 +8,8 @@ their affiliated debut in a given season (from season roster lists). Almost ever
 amateur who plays professionally debuts within a year of signing, so the share of debutants
 with a recorded signing estimates transaction-log coverage for the matching signing period.
 
-Signing periods whose matching debut season has capture >= 0.85 (config) are labelled
-"relatively comprehensive within scope"; the rest are "partial signing coverage".
+Signing periods whose matching debut season, and every later one, has capture >= 0.85 (config)
+are labelled "relatively comprehensive within scope"; the rest are "partial signing coverage".
 """
 
 from __future__ import annotations
@@ -95,13 +95,14 @@ def coverage_by_period(signings: pd.DataFrame, ranked: pd.DataFrame, outcomes: p
                 "appeared_in_affiliated_games": int((o.pathway_status != "Never appeared").sum()),
                 "eligible_5_season": bool(o.eligible_5.all()) if len(o) else False,
                 "eligible_7_season": bool(o.eligible_7.all()) if len(o) else False,
-                "coverage_class": (
-                    "Relatively comprehensive within scope" if pd.notna(capture) and capture >= thr
-                    else "Partial signing coverage"
-                ),
             }
         )
-    df = pd.DataFrame(rows).sort_values("period_open_year")
+    df = pd.DataFrame(rows).sort_values("period_open_year").reset_index(drop=True)
+    # A period is "relatively comprehensive" only if its matching debut class and every later one
+    # clear the threshold: an isolated high year (2011-12) followed by renewed gaps is still partial.
+    meets = df.debut_capture_rate.fillna(0) >= thr
+    sustained = meets[::-1].cummin()[::-1]
+    df["coverage_class"] = np.where(sustained, "Relatively comprehensive within scope", "Partial signing coverage")
 
     def defensible(r):
         uses = ["ranked-prospect bonus distribution" if r.disclosed_bonuses else None]
